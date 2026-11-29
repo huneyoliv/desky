@@ -261,17 +261,25 @@ void main() {
 }
 """);
       final results = await Future.wait(
-        List.generate(
-            4,
-            (worker) => Process.run(
-                  flutter,
-                  ['test', helper.path, '--no-pub', '--reporter', 'expanded'],
-                  workingDirectory: Directory.current.path,
-                  environment: {'CRASH_WORKER': '$worker'},
-                )),
+        List.generate(4, (worker) async {
+          final process = await Process.start(
+            flutter,
+            ['test', helper.path, '--no-pub', '--reporter', 'expanded'],
+            workingDirectory: Directory.current.path,
+            environment: {'CRASH_WORKER': '$worker'},
+            // Keep worker output visible and avoid captured-pipe backpressure.
+            mode: ProcessStartMode.inheritStdio,
+          );
+          try {
+            return await process.exitCode.timeout(const Duration(seconds: 120));
+          } on TimeoutException {
+            process.kill();
+            rethrow;
+          }
+        }),
       );
-      for (final result in results) {
-        expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+      for (final exitCode in results) {
+        expect(exitCode, 0);
       }
 
       final text = _readLog(dir.path);

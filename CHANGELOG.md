@@ -113,6 +113,7 @@ Before creating and pushing any release tag, the version string and build number
 
 ### Fixed
 
+- Clearing the notification panel now persists every displayed notification ID locally, so cleared items stay hidden after reloading or recreating the app instead of reappearing on the next fetch (#5).
 - The app no longer exits silently when the single-instance channel cannot be
   created. `startOrForward` used to return `null` both when a payload had been
   forwarded to the running instance and when the lock could not be acquired at

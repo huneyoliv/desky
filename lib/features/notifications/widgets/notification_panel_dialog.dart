@@ -56,12 +56,15 @@ class _NotificationPanelDialogState extends ConsumerState<NotificationPanelDialo
   }
 
   Future<void> _clearAll() async {
+    // Persist every visible ID before clearing the UI. There is no bulk delete
+    // route, so these tombstones keep the items hidden on the next fetch.
+    final deletedIds = _notifications.map((notice) => notice.id).toList();
     setState(() {
       _notifications = [];
     });
 
     final repo = ref.read(notificationRepositoryProvider);
-    await repo.deleteAllRead();
+    await repo.deleteAllRead(readIds: deletedIds);
   }
 
   @override
