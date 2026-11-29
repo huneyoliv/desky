@@ -5,7 +5,7 @@ O status distingue **validado ao vivo** (resposta real observada na conta de tes
 **não confirmado** (rota existe, contrato desconhecido) e **bloqueado** (rota responde erro
 que impede o uso).
 
-> Última revisão de contratos: **2026-11-20**. A versão do Desky é **1.3.0**; linhas marcadas com ⚠️ mudaram na 1.2.0.
+> Última revisão de contratos: **2026-11-20**. A versão do Desky é **1.2.2**; linhas marcadas com ⚠️ mudaram na 1.2.0.
 
 ---
 

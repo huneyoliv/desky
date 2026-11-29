@@ -75,7 +75,7 @@ Before creating and pushing any release tag, the version string and build number
 
 ## [Unreleased]
 
-## [1.3.0] - 2026-11-28
+## [1.2.2] - 2026-11-29
 
 ### Added
 
