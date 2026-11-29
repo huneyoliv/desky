@@ -23,7 +23,8 @@ class ThemeNotifier extends StateNotifier<DeskyThemePalette> {
       : super(DeskyThemePalette.fromId(
           _repository.getInitialThemePresetId(),
         )) {
-    _systemMode = _repository.getInitialThemePresetId() == systemThemeId;
+    final initialId = _repository.getInitialThemePresetId();
+    _systemMode = initialId == null || initialId == systemThemeId;
     _init();
   }
 
@@ -39,7 +40,7 @@ class ThemeNotifier extends StateNotifier<DeskyThemePalette> {
       if (!mounted || _userExplicitlySet) return;
       _darkThemeId = DeskyThemePalette.fromId(darkId).id;
       _lightThemeId = DeskyThemePalette.fromId(lightId).id;
-      _systemMode = savedId == systemThemeId;
+      _systemMode = savedId == null || savedId == systemThemeId;
       if (_systemMode) {
         updateSystemBrightness();
       } else {
@@ -52,29 +53,10 @@ class ThemeNotifier extends StateNotifier<DeskyThemePalette> {
   /// changes. Explicit palettes never react to this callback.
   void updateSystemBrightness() {
     if (!_systemMode || !mounted) return;
-    final light = WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-        Brightness.light;
+    final light =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+            Brightness.light;
     state = DeskyThemePalette.fromId(light ? _lightThemeId : _darkThemeId);
-  }
-
-  Future<void> setSystemTheme() async {
-    final previousId = state.id;
-    _userExplicitlySet = true;
-    _systemMode = true;
-    if (state.isLight) {
-      _lightThemeId = state.id;
-    } else {
-      _darkThemeId = state.id;
-    }
-    updateSystemBrightness();
-    // The palette can stay identical while System becomes active. Notify in
-    // that case so the dialog repaints the selected System tile.
-    if (state.id == previousId) state = state.copy();
-    await _repository.saveSystemThemePresetIds(
-      darkId: _darkThemeId,
-      lightId: _lightThemeId,
-    );
-    await _repository.saveThemePresetId(systemThemeId);
   }
 
   Future<void> setTheme(DeskyThemePalette palette) async {
@@ -101,8 +83,11 @@ class ThemeNotifier extends StateNotifier<DeskyThemePalette> {
 
   Future<void> setThemeById(String themeId) async {
     if (themeId == systemThemeId) {
-      await setSystemTheme();
-      return;
+      throw ArgumentError.value(
+        themeId,
+        'themeId',
+        'System mode is not a selectable theme',
+      );
     }
     await setTheme(DeskyThemePalette.fromId(themeId));
   }

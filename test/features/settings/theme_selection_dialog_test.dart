@@ -17,9 +17,8 @@ void main() {
     final targetPalette = initialPalette.id == 'daylight_lilac'
         ? DeskyThemePalette.porcelainSky
         : DeskyThemePalette.daylightLilac;
-    final targetName = targetPalette.id == 'daylight_lilac'
-        ? 'Lilás Diurno'
-        : 'Céu Porcelana';
+    final targetName =
+        targetPalette.id == 'daylight_lilac' ? 'Lilás Diurno' : 'Céu Porcelana';
 
     testWidgets(
       'real theme dialog scrolls and persists at 640x480: ${initialPalette.id}',
@@ -30,7 +29,8 @@ void main() {
           tester.view.resetPhysicalSize();
           tester.view.resetDevicePixelRatio();
         });
-        tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+        tester.platformDispatcher.platformBrightnessTestValue =
+            Brightness.light;
         addTearDown(
           tester.platformDispatcher.clearPlatformBrightnessTestValue,
         );
@@ -67,24 +67,8 @@ void main() {
         await tester.tap(find.text('Abrir tema'));
         await tester.pumpAndSettle();
         expect(find.byType(ThemeSelectionDialog), findsOneWidget);
-        expect(find.text('Sistema'), findsOneWidget);
+        expect(find.text('Sistema', skipOffstage: false), findsNothing);
         expect(tester.takeException(), isNull);
-
-        await tester.tap(find.text('Sistema'));
-        await tester.pumpAndSettle();
-        final systemContainer = ProviderScope.containerOf(
-          tester.element(find.byType(ThemeSelectionDialog)),
-        );
-        expect(systemContainer.read(themeNotifierProvider.notifier).isSystemMode, isTrue);
-        expect(tester.widget<Text>(find.text('Sistema')).style?.fontWeight, FontWeight.bold);
-        expect(
-          prefs.getString(SettingsRepository.keyThemePreset),
-          ThemeNotifier.systemThemeId,
-        );
-        expect(
-          prefs.getString(SettingsRepository.keyLightThemePreset),
-          initialPalette.id,
-        );
 
         await tester.dragUntilVisible(
           find.text(targetName),
@@ -108,7 +92,8 @@ void main() {
         final container = ProviderScope.containerOf(
           tester.element(find.byType(ThemeSelectionDialog)),
         );
-        expect(container.read(themeNotifierProvider.notifier).isSystemMode, isFalse);
+        expect(container.read(themeNotifierProvider.notifier).isSystemMode,
+            isFalse);
         expect(tester.takeException(), isNull);
 
         final closeButton = find.descendant(

@@ -16,27 +16,35 @@ void main() {
 
       final ids = DeskyThemePalette.presets.map((p) => p.id).toSet();
       expect(ids.length, equals(9));
-      expect(ids, containsAll([
-        'amoled_lilac',
-        'midnight_navy',
-        'cyberpunk',
-        'forest_emerald',
-        'sunset_amber',
-        'sakura_pastel',
-        'nordic_frost',
-        'daylight_lilac',
-        'porcelain_sky',
-      ]));
+      expect(
+          ids,
+          containsAll([
+            'amoled_lilac',
+            'midnight_navy',
+            'cyberpunk',
+            'forest_emerald',
+            'sunset_amber',
+            'sakura_pastel',
+            'nordic_frost',
+            'daylight_lilac',
+            'porcelain_sky',
+          ]));
     });
 
     test('fromId returns correct preset or defaults to amoled_lilac', () {
-      expect(DeskyThemePalette.fromId('midnight_navy').id, equals('midnight_navy'));
+      expect(DeskyThemePalette.fromId('midnight_navy').id,
+          equals('midnight_navy'));
       expect(DeskyThemePalette.fromId('cyberpunk').id, equals('cyberpunk'));
-      expect(DeskyThemePalette.fromId('forest_emerald').id, equals('forest_emerald'));
-      expect(DeskyThemePalette.fromId('sunset_amber').id, equals('sunset_amber'));
-      expect(DeskyThemePalette.fromId('sakura_pastel').id, equals('sakura_pastel'));
-      expect(DeskyThemePalette.fromId('nordic_frost').id, equals('nordic_frost'));
-      expect(DeskyThemePalette.fromId('amoled_lilac').id, equals('amoled_lilac'));
+      expect(DeskyThemePalette.fromId('forest_emerald').id,
+          equals('forest_emerald'));
+      expect(
+          DeskyThemePalette.fromId('sunset_amber').id, equals('sunset_amber'));
+      expect(DeskyThemePalette.fromId('sakura_pastel').id,
+          equals('sakura_pastel'));
+      expect(
+          DeskyThemePalette.fromId('nordic_frost').id, equals('nordic_frost'));
+      expect(
+          DeskyThemePalette.fromId('amoled_lilac').id, equals('amoled_lilac'));
       expect(DeskyThemePalette.fromId('unknown_id').id, equals('amoled_lilac'));
       expect(DeskyThemePalette.fromId(null).id, equals('amoled_lilac'));
     });
@@ -44,8 +52,10 @@ void main() {
     test('buildTheme configures ThemeData and ThemeExtension accurately', () {
       final navyTheme = AppTheme.buildTheme(DeskyThemePalette.midnightNavy);
 
-      expect(navyTheme.scaffoldBackgroundColor, equals(DeskyThemePalette.midnightNavy.background));
-      expect(navyTheme.colorScheme.primary, equals(DeskyThemePalette.midnightNavy.primary));
+      expect(navyTheme.scaffoldBackgroundColor,
+          equals(DeskyThemePalette.midnightNavy.background));
+      expect(navyTheme.colorScheme.primary,
+          equals(DeskyThemePalette.midnightNavy.primary));
 
       final extension = navyTheme.extension<DeskyThemeExtension>();
       expect(extension, isNotNull);
@@ -63,13 +73,30 @@ void main() {
       repository = SettingsRepository(prefs: prefs);
     });
 
-    test('ThemeNotifier initializes with default theme when no preference stored', () {
+    testWidgets(
+        'missing preference follows OS without creating a manual choice', (
+      tester,
+    ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       final notifier = ThemeNotifier(repository);
-      expect(notifier.state.id, equals('amoled_lilac'));
+      addTearDown(notifier.dispose);
+      await tester.pumpAndSettle();
+
+      expect(notifier.isSystemMode, isTrue);
+      expect(notifier.state.id, 'amoled_lilac');
+      expect(prefs.getString(SettingsRepository.keyThemePreset), isNull);
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      notifier.updateSystemBrightness();
+      await tester.pump();
+      expect(notifier.state.id, 'daylight_lilac');
+      expect(prefs.getString(SettingsRepository.keyThemePreset), isNull);
     });
 
     test('ThemeNotifier initializes with stored preference', () async {
-      await prefs.setString(SettingsRepository.keyThemePreset, 'forest_emerald');
+      await prefs.setString(
+          SettingsRepository.keyThemePreset, 'forest_emerald');
       final notifier = ThemeNotifier(repository);
       expect(notifier.state.id, equals('forest_emerald'));
     });
@@ -79,7 +106,8 @@ void main() {
       await notifier.setTheme(DeskyThemePalette.sunsetAmber);
 
       expect(notifier.state.id, equals('sunset_amber'));
-      expect(prefs.getString(SettingsRepository.keyThemePreset), equals('sunset_amber'));
+      expect(prefs.getString(SettingsRepository.keyThemePreset),
+          equals('sunset_amber'));
     });
 
     test('setThemeById updates state and persists theme id', () async {
@@ -87,7 +115,8 @@ void main() {
       await notifier.setThemeById('cyberpunk');
 
       expect(notifier.state.id, equals('cyberpunk'));
-      expect(prefs.getString(SettingsRepository.keyThemePreset), equals('cyberpunk'));
+      expect(prefs.getString(SettingsRepository.keyThemePreset),
+          equals('cyberpunk'));
     });
 
     testWidgets('system mode follows and reacts to operating system brightness',
@@ -131,32 +160,38 @@ void main() {
       );
     });
 
-    test('explicit system choice persists the light/dark pair', () async {
+    testWidgets('manual amoled choice is not confused with missing preference',
+        (
+      tester,
+    ) async {
+      await prefs.setString(SettingsRepository.keyThemePreset, 'amoled_lilac');
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       final notifier = ThemeNotifier(repository);
-      await notifier.setTheme(DeskyThemePalette.porcelainSky);
-      await notifier.setSystemTheme();
+      addTearDown(notifier.dispose);
+      await tester.pumpAndSettle();
 
-      expect(notifier.isSystemMode, isTrue);
-      expect(prefs.getString(SettingsRepository.keyThemePreset), 'system');
-      expect(prefs.getString(SettingsRepository.keyLightThemePreset),
-          'porcelain_sky');
-      expect(prefs.getString(SettingsRepository.keyDarkThemePreset),
-          'amoled_lilac');
+      expect(notifier.isSystemMode, isFalse);
+      expect(notifier.state.id, 'amoled_lilac');
+      expect(
+          prefs.getString(SettingsRepository.keyThemePreset), 'amoled_lilac');
     });
 
     test('existing explicit preference never migrates to system automatically',
         () async {
-      await prefs.setString(SettingsRepository.keyThemePreset, 'forest_emerald');
+      await prefs.setString(
+          SettingsRepository.keyThemePreset, 'forest_emerald');
       final notifier = ThemeNotifier(repository);
       expect(notifier.isSystemMode, isFalse);
       expect(notifier.state.id, 'forest_emerald');
-      expect(prefs.getString(SettingsRepository.keyThemePreset),
-          'forest_emerald');
+      expect(
+          prefs.getString(SettingsRepository.keyThemePreset), 'forest_emerald');
     });
   });
 
   group('ThemeSelectionDialog Widget Tests', () {
-    testWidgets('renders theme dialog and allows selecting another theme', (tester) async {
+    testWidgets('renders theme dialog and allows selecting another theme',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -182,8 +217,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Verify all 9 palettes and the System option by making every item
-      // visible before asserting or tapping it.
+      // Verify all 9 palettes without offering a System option.
       Future<void> expectVisibleText(String text) async {
         await tester.dragUntilVisible(
           find.text(text),
@@ -194,7 +228,7 @@ void main() {
       }
 
       expect(find.byType(ThemeSelectionDialog), findsOneWidget);
-      await expectVisibleText('Sistema');
+      expect(find.text('Sistema', skipOffstage: false), findsNothing);
       await expectVisibleText('AMOLED Lilás (Padrão)');
       await expectVisibleText('Azul Meia-Noite');
       await expectVisibleText('Cyberpunk Neon');
@@ -215,24 +249,36 @@ void main() {
       await tester.pumpAndSettle();
 
       // Check that preference is persisted in SharedPreferences
-      expect(prefs.getString(SettingsRepository.keyThemePreset), equals('midnight_navy'));
+      expect(prefs.getString(SettingsRepository.keyThemePreset),
+          equals('midnight_navy'));
     });
 
-    testWidgets('BuildContext extension and AppColors dynamic accessors match active palette', (tester) async {
+    testWidgets(
+        'BuildContext extension and AppColors dynamic accessors match active palette',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.buildTheme(DeskyThemePalette.forestEmerald),
           home: Builder(
             builder: (context) {
-              expect(context.appBackground, equals(DeskyThemePalette.forestEmerald.background));
-              expect(context.appSurface, equals(DeskyThemePalette.forestEmerald.surface));
-              expect(context.appCard, equals(DeskyThemePalette.forestEmerald.card));
-              expect(context.appBorder, equals(DeskyThemePalette.forestEmerald.border));
-              expect(context.appPrimary, equals(DeskyThemePalette.forestEmerald.primary));
-              expect(context.appHeatmapL1, equals(DeskyThemePalette.forestEmerald.heatmapL1));
-              expect(context.appHeatmapL4, equals(DeskyThemePalette.forestEmerald.heatmapL4));
-              expect(AppColors.bg(context), equals(DeskyThemePalette.forestEmerald.background));
-              expect(AppColors.pri(context), equals(DeskyThemePalette.forestEmerald.primary));
+              expect(context.appBackground,
+                  equals(DeskyThemePalette.forestEmerald.background));
+              expect(context.appSurface,
+                  equals(DeskyThemePalette.forestEmerald.surface));
+              expect(context.appCard,
+                  equals(DeskyThemePalette.forestEmerald.card));
+              expect(context.appBorder,
+                  equals(DeskyThemePalette.forestEmerald.border));
+              expect(context.appPrimary,
+                  equals(DeskyThemePalette.forestEmerald.primary));
+              expect(context.appHeatmapL1,
+                  equals(DeskyThemePalette.forestEmerald.heatmapL1));
+              expect(context.appHeatmapL4,
+                  equals(DeskyThemePalette.forestEmerald.heatmapL4));
+              expect(AppColors.bg(context),
+                  equals(DeskyThemePalette.forestEmerald.background));
+              expect(AppColors.pri(context),
+                  equals(DeskyThemePalette.forestEmerald.primary));
               return const SizedBox.shrink();
             },
           ),

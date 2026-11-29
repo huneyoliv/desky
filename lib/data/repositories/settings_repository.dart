@@ -514,20 +514,20 @@ class SettingsRepository {
     } catch (_) {}
   }
 
-  Future<String> getThemePresetId() async {
+  Future<String?> getThemePresetId() async {
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return prefs.getString(keyThemePreset) ?? 'amoled_lilac';
+      return prefs.getString(keyThemePreset);
     } catch (_) {
-      return 'amoled_lilac';
+      return null;
     }
   }
 
-  String getInitialThemePresetId() {
+  String? getInitialThemePresetId() {
     try {
-      return _prefs?.getString(keyThemePreset) ?? 'amoled_lilac';
+      return _prefs?.getString(keyThemePreset);
     } catch (_) {
-      return 'amoled_lilac';
+      return null;
     }
   }
 
