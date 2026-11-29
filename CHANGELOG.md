@@ -75,6 +75,8 @@ Before creating and pushing any release tag, the version string and build number
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-28
+
 ### Added
 
 - Planner tasks now offer an explicit subject selector, including **No subject**,
@@ -203,6 +205,7 @@ Before creating and pushing any release tag, the version string and build number
   WCAG/widget assertions are not being treated as substitutes for that inspection.
 - Joining challenges is not supported; the Challenges tab is read-only.
 
+- A second stop after a completed session can resubmit that session locally; server-side deduplication is unverified. Group member/rank responses can also be applied out of order. Focused fixes and regression coverage remain pending in #5 and are not included in this release.
 - Group member time zones are unavailable from the API, so per-member reset remains unimplemented (#5 R24).
 - Break periods cannot be recorded with the current rest contract; timeline gaps are derived only (#11 R3).
 - Starting study from a completed task is intentionally disabled with a tooltip (#7 D23).
