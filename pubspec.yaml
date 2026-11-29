@@ -43,7 +43,10 @@ dependencies:
   # que a tela (ja vinha como dependencia transitiva do window_manager).
   screen_retriever: ^0.1.9
 
+  archive: ^4.0.9
   crypto: ^3.0.3
+  path: ^1.9.1
+  uuid: ^4.6.0
   google_sign_in: ^6.2.1
   sign_in_with_apple: ^6.1.1
   flutter_dotenv: ^5.2.1

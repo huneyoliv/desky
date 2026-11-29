@@ -1,0 +1,412 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:flutter/material.dart';
+
+import 'custom_theme.dart';
+
+/// Strict reader/writer for self-contained Desky theme packages.
+class DkyCodec {
+  static const int maxPackageBytes = 80 * 1024 * 1024;
+  static const int maxUncompressedBytes = 75 * 1024 * 1024;
+  static const int maxManifestBytes = 64 * 1024;
+  static const int maxAssetBytes = 50 * 1024 * 1024;
+  static const int maxEntries = 8;
+  static const String manifestPath = 'manifest.json';
+
+  static List<int> encode(CustomTheme theme) {
+    if (theme.background.kind == CustomThemeBackgroundKind.video) {
+      throw const CustomThemeValidationException(
+        'Video is not supported in theme packages.',
+      );
+    }
+    final manifest = utf8.encode(jsonEncode(theme.toManifest()));
+    if (manifest.length > maxManifestBytes) {
+      throw const CustomThemeValidationException('Manifest is too large.');
+    }
+    final archive = Archive();
+    archive.add(ArchiveFile.bytes(manifestPath, manifest));
+    var total = manifest.length;
+    for (final asset in theme.assets.values) {
+      if (asset.size > maxAssetBytes) {
+        throw CustomThemeValidationException(
+            'Asset is too large: ${asset.path}');
+      }
+      total += asset.size;
+      archive.add(ArchiveFile.bytes(asset.path, asset.bytes));
+    }
+    if (total > maxUncompressedBytes) {
+      throw const CustomThemeValidationException(
+        'Theme package exceeds the uncompressed size limit.',
+      );
+    }
+    final bytes = ZipEncoder().encode(archive);
+    if (bytes.length > maxPackageBytes) {
+      throw const CustomThemeValidationException('Theme package is too large.');
+    }
+    // Export only packages that also pass the strict import validation.
+    decode(bytes);
+    return Uint8List.fromList(bytes);
+  }
+
+  static CustomTheme decode(List<int> bytes) {
+    if (bytes.length > maxPackageBytes) {
+      throw const CustomThemeValidationException('Theme package is too large.');
+    }
+    final archive = ZipDecoder().decodeBytes(bytes);
+    if (archive.length > maxEntries) {
+      throw const CustomThemeValidationException('Too many package entries.');
+    }
+    final entries = <String, ArchiveFile>{};
+    var total = 0;
+    for (final entry in archive) {
+      if (!entry.isFile || entry.isSymbolicLink) {
+        throw CustomThemeValidationException(
+          'Directories and links are not allowed: ${entry.name}',
+        );
+      }
+      _safePath(entry.name);
+      final key = entry.name.toLowerCase();
+      if (entries.containsKey(key)) {
+        throw CustomThemeValidationException(
+          'Duplicate case-insensitive entry: ${entry.name}',
+        );
+      }
+      if (entry.size > maxAssetBytes) {
+        throw CustomThemeValidationException(
+            'Asset is too large: ${entry.name}');
+      }
+      total += entry.size;
+      if (total > maxUncompressedBytes) {
+        throw const CustomThemeValidationException(
+          'Theme package exceeds the uncompressed size limit.',
+        );
+      }
+      entries[key] = entry;
+    }
+    final manifestEntry = entries[manifestPath];
+    if (manifestEntry == null) {
+      throw const CustomThemeValidationException('manifest.json is missing.');
+    }
+    if (manifestEntry.size > maxManifestBytes) {
+      throw const CustomThemeValidationException('Manifest is too large.');
+    }
+    final manifest = _map(
+      jsonDecode(utf8.decode(_read(manifestEntry))),
+      'manifest',
+    );
+    return _fromManifest(manifest, entries);
+  }
+
+  static CustomTheme _fromManifest(
+    Map<String, dynamic> manifest,
+    Map<String, ArchiveFile> entries,
+  ) {
+    if (manifest['format'] != dkyThemeFormat ||
+        manifest['schemaVersion'] != dkyThemeSchemaVersion) {
+      throw const CustomThemeValidationException('Unsupported theme format.');
+    }
+    final id = _text(manifest['id'], 'id');
+    final name = _text(manifest['name'], 'name');
+    final paletteMap = _map(manifest['palette'], 'palette');
+    final brightness = _brightness(paletteMap['brightness']);
+    final colors = <String, String>{};
+    for (final entry in paletteMap.entries) {
+      if (entry.key == 'brightness') continue;
+      colors[entry.key] = _color(entry.value);
+    }
+    const requiredColors = <String>{
+      'background',
+      'surface',
+      'surfaceLight',
+      'card',
+      'border',
+      'primary',
+      'primaryDark',
+      'primaryLight',
+      'accent',
+      'accentDark',
+      'outline',
+      'textPrimary',
+      'textSecondary',
+      'textMuted',
+      'heatmapL1',
+      'heatmapL2',
+      'heatmapL3',
+      'heatmapL4',
+    };
+    if (colors.length != requiredColors.length ||
+        !colors.keys.toSet().containsAll(requiredColors)) {
+      throw const CustomThemeValidationException(
+        'Palette must contain exactly the 18 supported colors.',
+      );
+    }
+    final palette = customPaletteFromManifest(
+      colors,
+      brightness: brightness,
+      id: id,
+      nameKey: name,
+    );
+    final fonts = CustomThemeFonts(
+      body: _font(_map(_map(manifest['fonts'], 'fonts')['body'], 'fonts.body')),
+      display: _font(
+        _map(_map(manifest['fonts'], 'fonts')['display'], 'fonts.display'),
+      ),
+      timer: _font(
+        _map(_map(manifest['fonts'], 'fonts')['timer'], 'fonts.timer'),
+      ),
+    );
+    final background = _background(manifest['background']);
+    final navigation = _navigation(manifest['navigation']);
+    final assets = <String, CustomThemeAsset>{};
+    for (final raw in _list(manifest['assets'], 'assets')) {
+      final item = _map(raw, 'asset');
+      final path = _safePath(_text(item['path'], 'asset.path'));
+      final expectedSize = _integer(item['size'], 'asset.size');
+      final expectedHash = _text(item['sha256'], 'asset.sha256');
+      if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedHash)) {
+        throw const CustomThemeValidationException('Invalid asset SHA-256.');
+      }
+      if (expectedSize <= 0 || expectedSize > maxAssetBytes) {
+        throw CustomThemeValidationException('Invalid asset size: $path');
+      }
+      final key = path.toLowerCase();
+      if (assets.containsKey(key)) {
+        throw CustomThemeValidationException(
+          'Duplicate case-insensitive asset path: $path',
+        );
+      }
+      final entry = entries[key];
+      if (entry == null) {
+        throw CustomThemeValidationException('Missing asset: $path');
+      }
+      final data = _read(entry);
+      if (data.length != expectedSize) {
+        throw CustomThemeValidationException('Asset size mismatch: $path');
+      }
+      if (cryptoSha256(data) != expectedHash) {
+        throw CustomThemeValidationException('Asset hash mismatch: $path');
+      }
+      assets[key] = CustomThemeAsset(path: path, bytes: data);
+    }
+    final references = <String, String>{};
+    if (background.kind == CustomThemeBackgroundKind.image) {
+      final path = background.asset;
+      if (path == null) {
+        throw const CustomThemeValidationException(
+            'Background asset is missing.');
+      }
+      references[path.toLowerCase()] = 'image';
+    }
+    for (final font in [fonts.body, fonts.display, fonts.timer]) {
+      final path = font.asset;
+      if (path != null) references[path.toLowerCase()] = 'font';
+    }
+    if (references.length != assets.length) {
+      throw const CustomThemeValidationException(
+        'Every asset must be referenced by the background or a font.',
+      );
+    }
+    for (final key in references.keys) {
+      if (!assets.containsKey(key)) {
+        throw CustomThemeValidationException(
+            'Undeclared asset reference: $key');
+      }
+    }
+    if (entries.length != assets.length + 1) {
+      throw const CustomThemeValidationException(
+        'Package entries do not match the declared assets.',
+      );
+    }
+    for (final entry in references.entries) {
+      final bytes = assets[entry.key]!.bytes;
+      if (entry.value == 'image' && bytes.length > 20 * 1024 * 1024) {
+        throw CustomThemeValidationException(
+            'Background is too large: ${entry.key}');
+      }
+      if (entry.value == 'font' && bytes.length > 20 * 1024 * 1024) {
+        throw CustomThemeValidationException('Font is too large: ${entry.key}');
+      }
+      _validateMagic(entry.key, entry.value, bytes);
+    }
+    return CustomTheme.create(
+      id: id,
+      name: name,
+      author: _text(manifest['author'], 'author'),
+      palette: palette,
+      fonts: fonts,
+      background: background,
+      navigation: navigation,
+      assets: assets.values,
+    );
+  }
+
+  static CustomThemeBackground _background(Object? value) {
+    final map = _map(value, 'background');
+    switch (_text(map['kind'], 'background.kind')) {
+      case 'preset':
+        final preset = _text(map['value'], 'background.value');
+        if (!const {'theme', 'aurora', 'sunset'}.contains(preset)) {
+          throw const CustomThemeValidationException(
+              'Unknown background preset.');
+        }
+        return CustomThemeBackground.preset(preset);
+      case 'image':
+        return CustomThemeBackground.image(
+          _safePath(_text(map['asset'], 'background.asset')),
+        );
+      case 'video':
+        throw const CustomThemeValidationException(
+          'Video is not supported in theme packages.',
+        );
+      default:
+        throw const CustomThemeValidationException('Unknown background kind.');
+    }
+  }
+
+  static CustomThemeFont _font(Map<String, dynamic> map) {
+    final asset = map['asset'];
+    return CustomThemeFont(
+      family: _text(map['family'], 'font.family'),
+      asset: asset == null ? null : _safePath(_text(asset, 'font.asset')),
+    );
+  }
+
+  static CustomThemeNavigation _navigation(Object? value) {
+    switch (_text(value, 'navigation')) {
+      case 'solid':
+        return CustomThemeNavigation.solid;
+      case 'transparent':
+        return CustomThemeNavigation.transparent;
+      default:
+        throw const CustomThemeValidationException('Unknown navigation style.');
+    }
+  }
+
+  static Brightness _brightness(Object? value) {
+    switch (_text(value, 'palette.brightness')) {
+      case 'light':
+        return Brightness.light;
+      case 'dark':
+        return Brightness.dark;
+      default:
+        throw const CustomThemeValidationException('Invalid brightness.');
+    }
+  }
+
+  static String _color(Object? value) {
+    final color = _text(value, 'color');
+    if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(color)) {
+      throw CustomThemeValidationException('Invalid color: $color');
+    }
+    return color.toUpperCase();
+  }
+
+  static String _text(Object? value, String field) {
+    if (value is! String || value.trim().isEmpty) {
+      throw CustomThemeValidationException(
+          '$field must be a non-empty string.');
+    }
+    return value;
+  }
+
+  static int _integer(Object? value, String field) {
+    if (value is! int) {
+      throw CustomThemeValidationException('$field must be an integer.');
+    }
+    return value;
+  }
+
+  static List<Object?> _list(Object? value, String field) {
+    if (value is! List<Object?>) {
+      throw CustomThemeValidationException('$field must be a list.');
+    }
+    return value;
+  }
+
+  static Map<String, dynamic> _map(Object? value, String field) {
+    if (value is! Map) {
+      throw CustomThemeValidationException('$field must be an object.');
+    }
+    return value.map((key, value) => MapEntry(key.toString(), value));
+  }
+
+  static String _safePath(String path) {
+    if (path.isEmpty ||
+        path.length > 128 ||
+        path.contains('\\') ||
+        path.contains('\u0000') ||
+        path.startsWith('/') ||
+        path.endsWith('/') ||
+        RegExp(r'^[a-zA-Z]:').hasMatch(path)) {
+      throw CustomThemeValidationException('Unsafe asset path: $path');
+    }
+    final parts = path.split('/');
+    if (parts.any((part) => part.isEmpty || part == '.' || part == '..')) {
+      throw CustomThemeValidationException('Unsafe asset path: $path');
+    }
+    return path;
+  }
+
+  static List<int> _read(ArchiveFile file) {
+    final data = file.readBytes();
+    if (data == null) {
+      throw CustomThemeValidationException('Cannot read asset: ${file.name}');
+    }
+    if (data.length != file.size) {
+      throw CustomThemeValidationException('Truncated asset: ${file.name}');
+    }
+    return data;
+  }
+
+  static void _validateMagic(String path, String role, List<int> bytes) {
+    final lower = path.toLowerCase();
+    final extension = lower.contains('.') ? lower.split('.').last : '';
+    if (role == 'image' &&
+        !const {'png', 'jpg', 'jpeg', 'webp'}.contains(extension)) {
+      throw CustomThemeValidationException(
+          'Unsupported background format: $path');
+    }
+    if (role == 'font' && !const {'ttf', 'otf'}.contains(extension)) {
+      throw CustomThemeValidationException('Unsupported font format: $path');
+    }
+    var valid = false;
+    if (extension == 'png') {
+      valid = bytes.length >= 8 &&
+          bytes[0] == 0x89 &&
+          bytes[1] == 0x50 &&
+          bytes[2] == 0x4e &&
+          bytes[3] == 0x47 &&
+          bytes[4] == 0x0d &&
+          bytes[5] == 0x0a &&
+          bytes[6] == 0x1a &&
+          bytes[7] == 0x0a;
+    } else if (extension == 'jpg' || extension == 'jpeg') {
+      valid = bytes.length >= 3 &&
+          bytes[0] == 0xff &&
+          bytes[1] == 0xd8 &&
+          bytes[2] == 0xff;
+    } else if (extension == 'webp') {
+      valid = bytes.length >= 12 &&
+          bytes[0] == 0x52 &&
+          bytes[1] == 0x49 &&
+          bytes[2] == 0x46 &&
+          bytes[3] == 0x46 &&
+          bytes[8] == 0x57 &&
+          bytes[9] == 0x45 &&
+          bytes[10] == 0x42 &&
+          bytes[11] == 0x50;
+    } else if (extension == 'ttf' || extension == 'otf') {
+      valid = bytes.length >= 4 &&
+          ((bytes[0] == 0 && bytes[1] == 1 && bytes[2] == 0 && bytes[3] == 0) ||
+              (bytes[0] == 0x4f &&
+                  bytes[1] == 0x54 &&
+                  bytes[2] == 0x54 &&
+                  bytes[3] == 0x4f));
+    }
+    if (!valid) {
+      throw CustomThemeValidationException('Invalid asset signature: $path');
+    }
+  }
+}
