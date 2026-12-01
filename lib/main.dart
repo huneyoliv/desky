@@ -23,6 +23,7 @@ import 'core/services/discord_rpc_service.dart';
 import 'core/storage/secure_storage.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/resolved_theme_fonts.dart';
 import 'core/router/app_router.dart';
 import 'core/localization/app_translation.dart';
 import 'features/auth/auth_notifier.dart';
@@ -31,6 +32,7 @@ import 'features/settings/theme_notifier.dart';
 import 'features/timer/focus_mode_notifier.dart';
 import 'features/timer/timer_notifier.dart';
 import 'shared/widgets/app_title_bar.dart';
+import 'shared/widgets/global_theme_background.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -87,7 +89,8 @@ void main(List<String> args) async {
   try {
     final all = await screenRetriever.getAllDisplays();
     displays = [
-      for (final d in all) (d.visiblePosition ?? Offset.zero) & (d.visibleSize ?? d.size),
+      for (final d in all)
+        (d.visiblePosition ?? Offset.zero) & (d.visibleSize ?? d.size),
     ];
     final display = await screenRetriever.getPrimaryDisplay();
     visibleArea = display.visibleSize ?? display.size;
@@ -111,7 +114,8 @@ void main(List<String> args) async {
     size: restoredWindow.size,
     minimumSize: restoredWindow.minimumSize,
     center: placement.position == null,
-    backgroundColor: Platform.isMacOS ? AppColors.background : Colors.transparent,
+    backgroundColor:
+        Platform.isMacOS ? AppColors.background : Colors.transparent,
     skipTaskbar: false,
     titleBarStyle: TitleBarStyle.hidden,
     title: 'Desky - Focus & Study Timer',
@@ -123,7 +127,8 @@ void main(List<String> args) async {
     }
     if (placement.position != null) {
       try {
-        await windowManager.setBounds(placement.position! & restoredWindow.size);
+        await windowManager
+            .setBounds(placement.position! & restoredWindow.size);
       } catch (_) {}
     }
     await windowManager.show();
@@ -186,8 +191,7 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
   StreamSubscription<String>? _instanceSub;
   bool _pdfFailureReported = false;
 
-  WindowStateStore get _windowStore =>
-      _windowStateStore ??= WindowStateStore(
+  WindowStateStore get _windowStore => _windowStateStore ??= WindowStateStore(
         prefs: ref.read(sharedPreferencesProvider),
       );
 
@@ -254,7 +258,8 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
           SnackBar(
             content: Text(
               '${t.tr('pdf_open_failed', fallback: 'Could not open the file')}: '
-              '\${request.fileName ?? ''}',
+              '\${request.fileName ?? '
+              '}',
             ),
             backgroundColor: AppColors.error,
           ),
@@ -298,13 +303,14 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
       final hasActiveSession = timerState.isRunning ||
           timerState.isPaused ||
           timerState.sessionStartAt != null ||
-          (timerState.sessionElapsedMs - timerState.lastSyncedSessionElapsedMs > 0);
+          (timerState.sessionElapsedMs - timerState.lastSyncedSessionElapsedMs >
+              0);
 
       if (hasActiveSession) {
         await timerNotifier.stopStudy().timeout(
-          const Duration(seconds: 4),
-          onTimeout: () => null,
-        );
+              const Duration(seconds: 4),
+              onTimeout: () => null,
+            );
       }
     } catch (_) {}
 
@@ -349,7 +355,10 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
         _lastNormalPosition = b.topLeft;
       }
       _lastMaximized = maximized;
-      await _windowStore.save(size: _lastNormalSize, maximized: maximized, position: _lastNormalPosition);
+      await _windowStore.save(
+          size: _lastNormalSize,
+          maximized: maximized,
+          position: _lastNormalPosition);
     } catch (_) {}
   }
 
@@ -408,6 +417,37 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     return AppExitResponse.exit;
   }
 
+  /// Copia a paleta com o fundo transparente: com a imagem global ativa,
+  /// pintar a cor solida por cima esconderia a foto. Superficies de leitura
+  /// (cards, dialogs, inputs) mantem suas cores opacas.
+  DeskyThemePalette _paletteWithTransparentBackground(
+    DeskyThemePalette palette,
+  ) {
+    return DeskyThemePalette(
+      id: palette.id,
+      nameKey: palette.nameKey,
+      background: Colors.transparent,
+      surface: palette.surface,
+      surfaceLight: palette.surfaceLight,
+      card: palette.card,
+      border: palette.border,
+      primary: palette.primary,
+      primaryDark: palette.primaryDark,
+      primaryLight: palette.primaryLight,
+      accent: palette.accent,
+      accentDark: palette.accentDark,
+      outline: palette.outline,
+      textPrimary: palette.textPrimary,
+      textSecondary: palette.textSecondary,
+      textMuted: palette.textMuted,
+      heatmapL1: palette.heatmapL1,
+      heatmapL2: palette.heatmapL2,
+      heatmapL3: palette.heatmapL3,
+      heatmapL4: palette.heatmapL4,
+      brightness: palette.brightness,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Quando a sessao fica autenticada, abre o PDF que veio por argumento.
@@ -419,11 +459,23 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     final router = ref.watch(routerProvider);
     final translation = ref.watch(appTranslationProvider);
     final currentPalette = ref.watch(themeNotifierProvider);
+    // Async-safe: nenhum await no build. O primeiro frame renderiza sem
+    // tipografia/imagem (AsyncLoading => null) e o MaterialApp e
+    // reconstruido quando os FutureProviders carregam.
+    final typography = ref.watch(resolvedThemeTypographyProvider).valueOrNull;
+    final backgroundFile =
+        ref.watch(customThemeBackgroundImageProvider).valueOrNull;
+    // Com a imagem ativa, a cor solida do tema vira transparente para nao
+    // esconde-la (o canvas Material permanece solido, atras da imagem).
+    // Sem custom, preset ou arquivo ausente: paleta intacta.
+    final effectivePalette = backgroundFile == null
+        ? currentPalette
+        : _paletteWithTransparentBackground(currentPalette);
 
     return MaterialApp.router(
       title: 'Desky',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.buildTheme(currentPalette),
+      theme: AppTheme.buildTheme(effectivePalette, typography: typography),
       locale: Locale(translation.languageCode.split('-').first),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -453,17 +505,19 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
             child: Material(
               color: currentPalette.background,
               clipBehavior: Clip.antiAlias,
-              child: Overlay(
-                initialEntries: [
-                  OverlayEntry(
-                    builder: (context) => Column(
-                      children: [
-                        const AppTitleBar(title: 'Desky'),
-                        Expanded(child: child ?? const SizedBox.shrink()),
-                      ],
+              child: GlobalThemeBackground(
+                child: Overlay(
+                  initialEntries: [
+                    OverlayEntry(
+                      builder: (context) => Column(
+                        children: [
+                          const AppTitleBar(title: 'Desky'),
+                          Expanded(child: child ?? const SizedBox.shrink()),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

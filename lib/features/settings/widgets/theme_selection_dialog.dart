@@ -1,9 +1,13 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translation.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/custom_theme.dart';
+import '../../../core/theme/custom_theme_providers.dart';
 import '../../../core/theme/theme_palette.dart';
 import '../theme_notifier.dart';
+import 'custom_theme_editor_dialog.dart';
 
 class ThemeSelectionDialog extends ConsumerWidget {
   const ThemeSelectionDialog({super.key});
@@ -20,6 +24,12 @@ class ThemeSelectionDialog extends ConsumerWidget {
     final t = ref.watch(appTranslationProvider);
     final activeTheme = ref.watch(themeNotifierProvider);
     final themeNotifier = ref.read(themeNotifierProvider.notifier);
+    final customCatalog = ref.watch(customThemeCatalogProvider);
+    final customThemes = customCatalog.asData?.value ?? const <CustomTheme>[];
+    final customHeaderIndex = DeskyThemePalette.presets.length;
+    final itemCount = customThemes.isEmpty
+        ? customHeaderIndex
+        : customHeaderIndex + 1 + customThemes.length;
 
     return Dialog(
       backgroundColor: activeTheme.card,
@@ -72,9 +82,16 @@ class ThemeSelectionDialog extends ConsumerWidget {
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
-                itemCount: DeskyThemePalette.presets.length,
+                itemCount: itemCount,
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
+                  if (index >= customHeaderIndex) {
+                    if (index == customHeaderIndex) {
+                      return _buildCustomHeader(context, ref, activeTheme);
+                    }
+                    final custom = customThemes[index - customHeaderIndex - 1];
+                    return _buildCustomTile(context, ref, activeTheme, custom);
+                  }
                   final preset = DeskyThemePalette.presets[index];
                   final isSelected = preset.id == activeTheme.id;
 
@@ -184,6 +201,146 @@ class ThemeSelectionDialog extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildCustomHeader(
+      BuildContext context, WidgetRef ref, DeskyThemePalette palette) {
+    final t = ref.watch(appTranslationProvider);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              t.tr('theme_custom_section', fallback: 'Temas customizados'),
+              style: TextStyle(
+                color: palette.textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: () => _importTheme(context, ref),
+            icon: const Icon(Icons.file_open_outlined, size: 18),
+            label: Text(t.tr('theme_custom_import', fallback: 'Importar')),
+          ),
+          TextButton.icon(
+            onPressed: () => _openEditor(context, ref),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(t.tr('theme_custom_create', fallback: 'Criar')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCustomTile(BuildContext context, WidgetRef ref,
+      DeskyThemePalette active, CustomTheme theme) {
+    final isSelected = active.id == theme.palette.id;
+    return InkWell(
+      onTap: () =>
+          ref.read(themeNotifierProvider.notifier).setCustomTheme(theme),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: theme.palette.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? theme.palette.primary : theme.palette.border,
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    theme.name,
+                    style: TextStyle(
+                      color: theme.palette.textPrimary,
+                      fontSize: 14,
+                      fontWeight:
+                          isSelected ? FontWeight.bold : FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'por ${theme.author}',
+                    style: TextStyle(
+                        color: theme.palette.textSecondary, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Exportar',
+              icon: const Icon(Icons.ios_share, size: 18),
+              color: theme.palette.textSecondary,
+              onPressed: () => _exportTheme(context, ref, theme),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _importTheme(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['dky'],
+      );
+      final path = picked?.files.single.path;
+      if (path == null) return;
+      final result = await ref.read(customThemeStoreProvider).importDky(path);
+      ref.invalidate(customThemeCatalogProvider);
+      messenger.showSnackBar(SnackBar(
+        content: Text(
+          result.deduplicated
+              ? 'Tema já estava instalado.'
+              : 'Tema "${result.theme.name}" importado.',
+        ),
+      ));
+    } catch (error) {
+      messenger.showSnackBar(
+          SnackBar(content: Text('Falha ao importar tema: $error')));
+    }
+  }
+
+  Future<void> _openEditor(BuildContext context, WidgetRef ref) async {
+    await showDialog(
+      context: context,
+      builder: (_) => const CustomThemeEditorDialog(),
+    );
+    ref.invalidate(customThemeCatalogProvider);
+  }
+
+  Future<void> _exportTheme(
+      BuildContext context, WidgetRef ref, CustomTheme theme) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final safeName = theme.name.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final path = await FilePicker.saveFile(
+        fileName: '$safeName.dky',
+      );
+      if (path == null || path.isEmpty) return;
+      await ref.read(customThemeStoreProvider).exportTheme(theme.id, path);
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Tema exportado com sucesso.')));
+    } catch (error) {
+      messenger.showSnackBar(
+          SnackBar(content: Text('Falha ao exportar tema: $error')));
+    }
   }
 
   Widget _buildColorSwatch(BuildContext context, Color color, String tooltip,

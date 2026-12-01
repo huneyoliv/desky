@@ -10,6 +10,7 @@ import '../../data/repositories/notification_repository.dart';
 import '../../features/notifications/widgets/notification_bell.dart';
 import '../../features/timer/timer_notifier.dart';
 import '../../core/cdn/cdn_resolver.dart';
+import 'global_theme_background.dart';
 import 'studicon_avatar.dart';
 
 class SidebarNavItemData {
@@ -102,13 +103,18 @@ class SidebarNav extends ConsumerWidget {
     final timerState = ref.watch(timerNotifierProvider);
     final isStudying = timerState.isRunning && !timerState.isPaused;
     final unreadAsync = ref.watch(unreadNotificationCountProvider);
-    final hasUnread = unreadAsync.maybeWhen(data: (cnt) => cnt > 0, orElse: () => true);
+    final hasUnread =
+        unreadAsync.maybeWhen(data: (cnt) => cnt > 0, orElse: () => true);
     final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
+    // Tema custom com navigation.transparent deixa o fundo global aparecer;
+    // presets e carregamento continuam com a cor solida atual.
+    final navigationTransparent =
+        ref.watch(customNavigationTransparentProvider);
 
     return Container(
       width: 240,
-      color: palette.surface,
+      color: navigationTransparent ? Colors.transparent : palette.surface,
       child: Column(
         children: [
           // Header: User Profile Card
@@ -154,7 +160,9 @@ class SidebarNav extends ConsumerWidget {
                             width: 8,
                             height: 8,
                             decoration: BoxDecoration(
-                              color: isStudying ? AppColors.success : palette.textMuted.withAlpha(120),
+                              color: isStudying
+                                  ? AppColors.success
+                                  : palette.textMuted.withAlpha(120),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -164,7 +172,9 @@ class SidebarNav extends ConsumerWidget {
                                 ? t.tr('studying', fallback: 'Estudando')
                                 : t.tr('idle', fallback: 'Inativo'),
                             style: TextStyle(
-                              color: isStudying ? AppColors.success : palette.textMuted,
+                              color: isStudying
+                                  ? AppColors.success
+                                  : palette.textMuted,
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                             ),
@@ -186,7 +196,8 @@ class SidebarNav extends ConsumerWidget {
               itemBuilder: (context, index) {
                 final item = items[index];
                 final isSelected = currentRoute == item.route;
-                final localizedTitle = t.tr(item.keyName, fallback: item.defaultTitle);
+                final localizedTitle =
+                    t.tr(item.keyName, fallback: item.defaultTitle);
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 4),
@@ -246,7 +257,9 @@ class SidebarNav extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            if (item.route == '/notifications' && hasUnread && currentRoute != '/notifications') ...[
+                            if (item.route == '/notifications' &&
+                                hasUnread &&
+                                currentRoute != '/notifications') ...[
                               const SizedBox(width: 8),
                               Container(
                                 width: 8,

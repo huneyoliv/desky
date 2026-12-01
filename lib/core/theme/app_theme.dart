@@ -1,41 +1,57 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_text_styles.dart';
+import 'resolved_theme_fonts.dart';
 
 class AppTheme {
   AppTheme._();
 
   static ThemeData get darkTheme => buildTheme(DeskyThemePalette.amoledLilac);
 
-  static ThemeData buildTheme(DeskyThemePalette palette) {
+  /// [typography] so e passado com um tema customizado ativo: aplica as
+  /// familias body/display carregadas de pacotes .dky. Sem ele (preset ou
+  /// tema custom sem fontes resolvidas) a saida e identica a atual.
+  ///
+  /// A fonte do timer NAO muda a preferencia atual do timer nesta etapa:
+  /// [ResolvedThemeTypography.timerFamily] e carregada mas ignorada aqui.
+  static ThemeData buildTheme(
+    DeskyThemePalette palette, {
+    ResolvedThemeTypography? typography,
+  }) {
+    final String bodyFamily = typography?.bodyFamily ?? AppTextStyles.fontText;
+    final String displayFamily =
+        typography?.displayFamily ?? AppTextStyles.fontDisplay;
+    final bool hasCustomTypography = typography != null;
     return ThemeData(
       useMaterial3: true,
       brightness: palette.brightness,
-      fontFamily: AppTextStyles.fontText,
+      fontFamily: bodyFamily,
       fontFamilyFallback: AppTextStyles.fontFallbacks,
-      textTheme: (palette.isLight ? ThemeData.light() : ThemeData.dark())
-          .textTheme
-          .apply(
-        fontFamily: AppTextStyles.fontText,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-        bodyColor: palette.textPrimary,
-        displayColor: palette.textPrimary,
+      textTheme: _resolvedTextTheme(
+        (palette.isLight ? ThemeData.light() : ThemeData.dark()).textTheme,
+        palette: palette,
+        bodyFamily: bodyFamily,
+        displayFamily: displayFamily,
+        custom: hasCustomTypography,
       ),
-      primaryTextTheme:
-          (palette.isLight ? ThemeData.light() : ThemeData.dark())
-              .primaryTextTheme
-              .apply(
-        fontFamily: AppTextStyles.fontText,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-        bodyColor: palette.textPrimary,
-        displayColor: palette.textPrimary,
+      primaryTextTheme: _resolvedTextTheme(
+        (palette.isLight ? ThemeData.light() : ThemeData.dark())
+            .primaryTextTheme,
+        palette: palette,
+        bodyFamily: bodyFamily,
+        displayFamily: displayFamily,
+        custom: hasCustomTypography,
       ),
       scaffoldBackgroundColor: palette.background,
-      colorScheme: (palette.isLight ? const ColorScheme.light() : const ColorScheme.dark()).copyWith(
+      colorScheme: (palette.isLight
+              ? const ColorScheme.light()
+              : const ColorScheme.dark())
+          .copyWith(
         primary: palette.primary,
         onPrimary: palette.isLight ? Colors.white : Colors.black,
         primaryContainer: palette.primaryDark,
-        onPrimaryContainer: palette.isLight ? palette.textPrimary : palette.primaryLight,
+        onPrimaryContainer:
+            palette.isLight ? palette.textPrimary : palette.primaryLight,
         secondary: palette.accent,
         onSecondary: palette.isLight ? Colors.white : Colors.black,
         secondaryContainer: palette.accentDark,
@@ -70,7 +86,10 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: AppTextStyles.titleLarge.copyWith(color: palette.textPrimary),
+        titleTextStyle: AppTextStyles.titleLarge.copyWith(
+          color: palette.textPrimary,
+          fontFamily: hasCustomTypography ? displayFamily : null,
+        ),
       ),
       dividerTheme: DividerThemeData(
         color: palette.border,
@@ -82,7 +101,8 @@ class AppTheme {
         fillColor: palette.surfaceLight,
         hintStyle: TextStyle(color: palette.textMuted, fontSize: 14),
         labelStyle: TextStyle(color: palette.textSecondary, fontSize: 14),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: palette.border),
@@ -148,6 +168,31 @@ class AppTheme {
       extensions: [
         DeskyThemeExtension(palette: palette),
       ],
+    );
+  }
+
+  /// Aplica a familia de corpo em todos os papeis e, com tipografia custom,
+  /// a familia de display nos papeis que o app ja renderiza com display
+  /// (display* e titleLarge, como em [AppTextStyles]).
+  static TextTheme _resolvedTextTheme(
+    TextTheme base, {
+    required DeskyThemePalette palette,
+    required String bodyFamily,
+    required String displayFamily,
+    required bool custom,
+  }) {
+    final applied = base.apply(
+      fontFamily: bodyFamily,
+      fontFamilyFallback: AppTextStyles.fontFallbacks,
+      bodyColor: palette.textPrimary,
+      displayColor: palette.textPrimary,
+    );
+    if (!custom) return applied;
+    return applied.copyWith(
+      displayLarge: applied.displayLarge?.copyWith(fontFamily: displayFamily),
+      displayMedium: applied.displayMedium?.copyWith(fontFamily: displayFamily),
+      displaySmall: applied.displaySmall?.copyWith(fontFamily: displayFamily),
+      titleLarge: applied.titleLarge?.copyWith(fontFamily: displayFamily),
     );
   }
 }

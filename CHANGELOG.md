@@ -79,6 +79,7 @@ Before creating and pushing any release tag, the version string and build number
 
 ### Added
 
+- Custom themes: create a theme with a name and author, adjust the core palette colors, choose solid or transparent side bars, and set a preset or image background. Themes are exported/imported as self-contained `.dky` packages (with wallpaper and fonts) and persist across restarts. Without a manual choice, the app follows the operating system light/dark mode; the System option was removed from the theme picker.
 - Planner tasks now offer an explicit subject selector, including **No subject**,
   and resolve subject names from the same timer state used by study sessions.
 - Open Planner tasks can start the real timer with their subject. The action sends

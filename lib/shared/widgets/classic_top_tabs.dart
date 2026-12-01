@@ -6,6 +6,7 @@ import '../../core/localization/app_translation.dart';
 import '../../core/theme/theme_palette.dart';
 import '../../features/auth/auth_notifier.dart';
 import '../../features/notifications/widgets/notification_bell.dart';
+import 'global_theme_background.dart';
 import 'sidebar_nav.dart';
 
 /// Optional Classic YPT layout: the sidebar's destinations as tabs along the
@@ -26,7 +27,9 @@ class ClassicTopTabs extends ConsumerWidget {
   /// their parent tab.
   static String? activeRouteFor(String route) {
     for (final item in SidebarNav.items) {
-      if (route == item.route || route.startsWith('${item.route}/')) return item.route;
+      if (route == item.route || route.startsWith('${item.route}/')) {
+        return item.route;
+      }
     }
     return null;
   }
@@ -36,12 +39,16 @@ class ClassicTopTabs extends ConsumerWidget {
     final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
     final active = activeRouteFor(currentRoute);
+    // Tema custom com navigation.transparent deixa o fundo global aparecer;
+    // presets e carregamento continuam com a cor solida atual.
+    final navigationTransparent =
+        ref.watch(customNavigationTransparentProvider);
 
     return Container(
       height: height,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: palette.surface,
+        color: navigationTransparent ? Colors.transparent : palette.surface,
         border: Border(bottom: BorderSide(color: palette.border)),
       ),
       child: Row(
@@ -67,7 +74,8 @@ class ClassicTopTabs extends ConsumerWidget {
           const SizedBox(width: 4),
           const NotificationBell(),
           IconButton(
-            icon: Icon(Icons.logout_rounded, color: palette.textMuted, size: 20),
+            icon:
+                Icon(Icons.logout_rounded, color: palette.textMuted, size: 20),
             tooltip: t.tr('logout', fallback: 'Sair'),
             onPressed: () => ref.read(authStateProvider.notifier).logout(),
           ),
@@ -98,7 +106,9 @@ class _TopTab extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
       child: Material(
-        color: selected ? palette.primary.withValues(alpha: 0.12) : Colors.transparent,
+        color: selected
+            ? palette.primary.withValues(alpha: 0.12)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -123,7 +133,8 @@ class _TopTab extends StatelessWidget {
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 14,
-                    color: selected ? palette.textPrimary : palette.textSecondary,
+                    color:
+                        selected ? palette.textPrimary : palette.textSecondary,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
