@@ -27,9 +27,9 @@ class ThemeSelectionDialog extends ConsumerWidget {
     final customCatalog = ref.watch(customThemeCatalogProvider);
     final customThemes = customCatalog.asData?.value ?? const <CustomTheme>[];
     final customHeaderIndex = DeskyThemePalette.presets.length;
-    final itemCount = customThemes.isEmpty
-        ? customHeaderIndex
-        : customHeaderIndex + 1 + customThemes.length;
+    // The custom section header (Importar/Criar) is always visible, even
+    // before any custom theme is installed.
+    final itemCount = customHeaderIndex + 1 + customThemes.length;
 
     return Dialog(
       backgroundColor: activeTheme.card,
@@ -103,11 +103,16 @@ class ThemeSelectionDialog extends ConsumerWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 14),
+                      // Tile chrome follows the ACTIVE palette so light
+                      // presets do not look like light-mode buttons inside a
+                      // dark app; the swatches preview the preset colors.
                       decoration: BoxDecoration(
-                        color: preset.surface,
+                        color: activeTheme.surface,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isSelected ? preset.primary : preset.border,
+                          color: isSelected
+                              ? activeTheme.primary
+                              : activeTheme.border,
                           width: isSelected ? 2 : 1,
                         ),
                       ),
@@ -120,12 +125,12 @@ class ThemeSelectionDialog extends ConsumerWidget {
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: isSelected
-                                    ? preset.primary
-                                    : preset.textMuted,
+                                    ? activeTheme.primary
+                                    : activeTheme.textMuted,
                                 width: 2,
                               ),
                               color: isSelected
-                                  ? preset.primary
+                                  ? activeTheme.primary
                                   : Colors.transparent,
                             ),
                             child: isSelected
@@ -143,7 +148,7 @@ class ThemeSelectionDialog extends ConsumerWidget {
                                 Text(
                                   t.tr(preset.nameKey, fallback: preset.id),
                                   style: TextStyle(
-                                    color: preset.textPrimary,
+                                    color: activeTheme.textPrimary,
                                     fontSize: 14,
                                     fontWeight: isSelected
                                         ? FontWeight.bold
@@ -249,11 +254,12 @@ class ThemeSelectionDialog extends ConsumerWidget {
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        // Chrome follows the ACTIVE palette, consistent with preset tiles.
         decoration: BoxDecoration(
-          color: theme.palette.surface,
+          color: active.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? theme.palette.primary : theme.palette.border,
+            color: isSelected ? active.primary : active.border,
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -266,7 +272,7 @@ class ThemeSelectionDialog extends ConsumerWidget {
                   Text(
                     theme.name,
                     style: TextStyle(
-                      color: theme.palette.textPrimary,
+                      color: active.textPrimary,
                       fontSize: 14,
                       fontWeight:
                           isSelected ? FontWeight.bold : FontWeight.w500,
@@ -275,8 +281,7 @@ class ThemeSelectionDialog extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     'por ${theme.author}',
-                    style: TextStyle(
-                        color: theme.palette.textSecondary, fontSize: 11),
+                    style: TextStyle(color: active.textSecondary, fontSize: 11),
                   ),
                 ],
               ),
@@ -284,7 +289,7 @@ class ThemeSelectionDialog extends ConsumerWidget {
             IconButton(
               tooltip: 'Exportar',
               icon: const Icon(Icons.ios_share, size: 18),
-              color: theme.palette.textSecondary,
+              color: active.textSecondary,
               onPressed: () => _exportTheme(context, ref, theme),
             ),
           ],

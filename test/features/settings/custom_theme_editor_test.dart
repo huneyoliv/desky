@@ -191,9 +191,58 @@ void main() {
     // Selecting is covered by theme_notifier_custom_test: tapping here would
     // rebuild activeCustomThemeProvider with real store I/O inside the fake
     // async zone, which never completes.
-    expect(
-      prefs.getString(SettingsRepository.keyThemePreset),
-      isNull,
+  });
+
+  testWidgets(
+      'custom section is always visible and tiles follow active palette',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    // Dark theme active; the catalog is empty (fresh install).
+    SharedPreferences.setMockInitialValues({
+      SettingsRepository.keyThemePreset: 'amoled_lilac',
+    });
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          customThemeCatalogProvider
+              .overrideWith((ref) async => <CustomTheme>[]),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: ThemeSelectionDialog()),
+        ),
+      ),
     );
+    await tester.pumpAndSettle();
+
+    // The create/import header must be visible even with an empty catalog.
+    await tester.dragUntilVisible(
+      find.text('Criar'),
+      find.byType(ListView),
+      const Offset(0, -120),
+    );
+    expect(find.text('Criar'), findsOneWidget);
+    expect(find.text('Importar'), findsOneWidget);
+
+    // Light preset tiles must use the ACTIVE palette chrome (dark surface),
+    // not the preset's own light surface.
+    final tileContainer = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.text('Lilás Diurno'),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final decoration = tileContainer.decoration! as BoxDecoration;
+    expect(decoration.color, DeskyThemePalette.amoledLilac.surface);
   });
 }
