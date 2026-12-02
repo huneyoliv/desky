@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/custom_theme.dart';
 import '../../core/theme/custom_theme_providers.dart';
 import '../../features/settings/theme_notifier.dart';
+import '../../features/timer/widgets/timer_video_background.dart';
 
 /// Opacidade fixa do scrim escuro aplicado sobre a imagem de fundo global.
 /// Mantida como constante nomeada para ajustes futuros sem espalhar literais.
@@ -23,6 +24,17 @@ final customThemeBackgroundImageProvider = FutureProvider<File?>((ref) async {
   final theme = active.asData?.value;
   if (theme == null) return null;
   if (theme.background.kind != CustomThemeBackgroundKind.image) return null;
+  final store = ref.watch(customThemeStoreProvider);
+  return store.assetFile(theme, theme.background.asset);
+});
+
+/// Arquivo de video de fundo do tema customizado ativo (mesmas regras da
+/// imagem: null quando sem custom, fundo preset ou asset ausente).
+final customThemeBackgroundVideoProvider = FutureProvider<File?>((ref) async {
+  final active = ref.watch(activeCustomThemeProvider);
+  final theme = active.asData?.value;
+  if (theme == null) return null;
+  if (theme.background.kind != CustomThemeBackgroundKind.video) return null;
   final store = ref.watch(customThemeStoreProvider);
   return store.assetFile(theme, theme.background.asset);
 });
@@ -47,6 +59,7 @@ class GlobalThemeBackground extends ConsumerWidget {
     super.key,
     required this.child,
     this.scrimOpacity = kCustomThemeBackgroundScrimOpacity,
+    this.videoBackendFactory = MediaKitTimerVideoBackend.new,
   });
 
   final Widget child;
@@ -54,8 +67,30 @@ class GlobalThemeBackground extends ConsumerWidget {
   /// Fixo em 0.45 nesta etapa; parametro existe para testes.
   final double scrimOpacity;
 
+  /// Injetavel para testes: o player real (media_kit) nao roda em widget
+  /// tests. O video toca mutado e em loop, com fallback automatico.
+  final TimerVideoBackendFactory videoBackendFactory;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final videoFile = ref.watch(customThemeBackgroundVideoProvider).valueOrNull;
+    if (videoFile != null) {
+      final fallbackColor = ref.watch(themeNotifierProvider).background;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          // Video em loop, mutado; se falhar, o fallback (cor solida do tema)
+          // permanece visivel atras do conteudo.
+          TimerVideoBackground(
+            path: videoFile.path,
+            fallback: ColoredBox(color: fallbackColor),
+            backendFactory: videoBackendFactory,
+          ),
+          ColoredBox(color: Colors.black.withValues(alpha: scrimOpacity)),
+          child,
+        ],
+      );
+    }
     final imageFile = ref.watch(customThemeBackgroundImageProvider).valueOrNull;
     if (imageFile == null) return child;
     return Stack(

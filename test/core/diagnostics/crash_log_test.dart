@@ -260,26 +260,27 @@ void main() {
   });
 }
 """);
-      final results = await Future.wait(
-        List.generate(4, (worker) async {
-          final process = await Process.start(
-            flutter,
-            ['test', helper.path, '--no-pub', '--reporter', 'expanded'],
-            workingDirectory: Directory.current.path,
-            environment: {'CRASH_WORKER': '$worker'},
-            // Keep worker output visible and avoid captured-pipe backpressure.
-            mode: ProcessStartMode.inheritStdio,
-          );
-          try {
-            return await process.exitCode.timeout(const Duration(seconds: 120));
-          } on TimeoutException {
-            process.kill();
-            rethrow;
-          }
-        }),
-      );
-      for (final exitCode in results) {
-        expect(exitCode, 0);
+      // Run workers sequentially: parallel `flutter test` children race on
+      // the shared build/test_cache dill (PathExistsException on copy), which
+      // makes random workers fail to load. Serial keeps them deterministic.
+      for (var worker = 0; worker < 4; worker++) {
+        final process = await Process.start(
+          flutter,
+          ['test', helper.path, '--no-pub', '--reporter', 'expanded'],
+          workingDirectory: Directory.current.path,
+          environment: {'CRASH_WORKER': '$worker'},
+          // Keep worker output visible and avoid captured-pipe backpressure.
+          mode: ProcessStartMode.inheritStdio,
+        );
+        int exitCode;
+        try {
+          exitCode =
+              await process.exitCode.timeout(const Duration(seconds: 120));
+        } on TimeoutException {
+          process.kill();
+          rethrow;
+        }
+        expect(exitCode, 0, reason: 'worker=$worker');
       }
 
       final text = _readLog(dir.path);

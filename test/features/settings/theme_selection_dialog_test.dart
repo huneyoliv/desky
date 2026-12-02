@@ -96,8 +96,8 @@ void main() {
             isFalse);
         expect(tester.takeException(), isNull);
 
-        final closeButton = find.descendant(
-          of: find.byType(ThemeSelectionDialog),
+        final closeButton = find.ancestor(
+          of: find.text('Fechar'),
           matching: find.byType(ElevatedButton),
         );
         expect(closeButton, findsOneWidget);

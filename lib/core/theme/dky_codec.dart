@@ -16,11 +16,6 @@ class DkyCodec {
   static const String manifestPath = 'manifest.json';
 
   static List<int> encode(CustomTheme theme) {
-    if (theme.background.kind == CustomThemeBackgroundKind.video) {
-      throw const CustomThemeValidationException(
-        'Video is not supported in theme packages.',
-      );
-    }
     final manifest = utf8.encode(jsonEncode(theme.toManifest()));
     if (manifest.length > maxManifestBytes) {
       throw const CustomThemeValidationException('Manifest is too large.');
@@ -191,13 +186,17 @@ class DkyCodec {
       assets[key] = CustomThemeAsset(path: path, bytes: data);
     }
     final references = <String, String>{};
-    if (background.kind == CustomThemeBackgroundKind.image) {
+    if (background.kind == CustomThemeBackgroundKind.image ||
+        background.kind == CustomThemeBackgroundKind.video) {
       final path = background.asset;
       if (path == null) {
         throw const CustomThemeValidationException(
             'Background asset is missing.');
       }
-      references[path.toLowerCase()] = 'image';
+      references[path.toLowerCase()] =
+          background.kind == CustomThemeBackgroundKind.image
+              ? 'image'
+              : 'video';
     }
     for (final font in [fonts.body, fonts.display, fonts.timer]) {
       final path = font.asset;
@@ -228,6 +227,10 @@ class DkyCodec {
       if (entry.value == 'font' && bytes.length > 20 * 1024 * 1024) {
         throw CustomThemeValidationException('Font is too large: ${entry.key}');
       }
+      if (entry.value == 'video' && bytes.length > 50 * 1024 * 1024) {
+        throw CustomThemeValidationException(
+            'Video is too large: ${entry.key}');
+      }
       _validateMagic(entry.key, entry.value, bytes);
     }
     return CustomTheme.create(
@@ -257,8 +260,8 @@ class DkyCodec {
           _safePath(_text(map['asset'], 'background.asset')),
         );
       case 'video':
-        throw const CustomThemeValidationException(
-          'Video is not supported in theme packages.',
+        return CustomThemeBackground.video(
+          _safePath(_text(map['asset'], 'background.asset')),
         );
       default:
         throw const CustomThemeValidationException('Unknown background kind.');
@@ -371,6 +374,9 @@ class DkyCodec {
     if (role == 'font' && !const {'ttf', 'otf'}.contains(extension)) {
       throw CustomThemeValidationException('Unsupported font format: $path');
     }
+    if (role == 'video' && !const {'mp4', 'webm'}.contains(extension)) {
+      throw CustomThemeValidationException('Unsupported video format: $path');
+    }
     var valid = false;
     if (extension == 'png') {
       valid = bytes.length >= 8 &&
@@ -404,6 +410,20 @@ class DkyCodec {
                   bytes[1] == 0x54 &&
                   bytes[2] == 0x54 &&
                   bytes[3] == 0x4f));
+    } else if (extension == 'mp4') {
+      // ISO base media: 'ftyp' box must be the first box.
+      valid = bytes.length >= 12 &&
+          bytes[4] == 0x66 &&
+          bytes[5] == 0x74 &&
+          bytes[6] == 0x79 &&
+          bytes[7] == 0x70;
+    } else if (extension == 'webm') {
+      // Matroska/WebM: EBML magic 0x1A45DFA3.
+      valid = bytes.length >= 4 &&
+          bytes[0] == 0x1a &&
+          bytes[1] == 0x45 &&
+          bytes[2] == 0xdf &&
+          bytes[3] == 0xa3;
     }
     if (!valid) {
       throw CustomThemeValidationException('Invalid asset signature: $path');

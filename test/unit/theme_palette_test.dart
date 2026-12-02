@@ -245,6 +245,10 @@ void main() {
         find.byType(ListView),
         const Offset(0, 120),
       );
+      // Ensure the tile is fully laid out inside the viewport before tapping;
+      // otherwise the tap can miss a lazily-cached offscreen item.
+      await tester.ensureVisible(find.text('Azul Meia-Noite'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Azul Meia-Noite'));
       await tester.pumpAndSettle();
 

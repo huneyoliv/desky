@@ -16,6 +16,7 @@ import 'package:desky/features/settings/theme_notifier.dart';
 import 'package:desky/features/timer/timer_notifier.dart';
 import 'package:desky/shared/widgets/classic_top_tabs.dart';
 import 'package:desky/shared/widgets/global_theme_background.dart';
+import 'package:desky/features/timer/widgets/timer_video_background.dart';
 import 'package:desky/shared/widgets/sidebar_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,6 +83,33 @@ List<Override> _navOverrides(Future<CustomTheme?> Function() active) => [
       ),
       activeCustomThemeProvider.overrideWith((ref) => active()),
     ];
+
+class _FakeVideoBackend implements TimerVideoBackend {
+  @override
+  Stream<Object?> get errors => const Stream.empty();
+
+  @override
+  Future<void> open(String path) async {}
+
+  @override
+  Future<void> setMuted(bool value) async {}
+
+  @override
+  Future<void> setLooping(bool value) async {}
+
+  @override
+  Future<void> play() async {}
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  Widget build(BuildContext context) =>
+      const ColoredBox(color: Color(0xFF123456));
+}
 
 void main() {
   group('customNavigationTransparentProvider', () {
@@ -191,6 +219,48 @@ void main() {
       expect(file, isNotNull);
       expect(await file!.exists(), isTrue);
       expect(await file.readAsBytes(), _pngHeader);
+    });
+
+    test('video provider resolves the installed wallpaper file', () async {
+      final temp = await Directory.systemTemp.createTemp('desky_bg_video_');
+      addTearDown(() async {
+        try {
+          if (await temp.exists()) await temp.delete(recursive: true);
+        } catch (_) {}
+      });
+      final store = CustomThemeStore(rootDirectory: () async => temp);
+      final theme = CustomTheme.create(
+        name: 'Video',
+        author: 'Autor',
+        palette: DeskyThemePalette.midnightNavy,
+        fonts: const CustomThemeFonts(
+          body: CustomThemeFont(family: 'Body'),
+          display: CustomThemeFont(family: 'Display'),
+          timer: CustomThemeFont(family: 'Timer'),
+        ),
+        background: const CustomThemeBackground.video('assets/wallpaper.mp4'),
+        navigation: CustomThemeNavigation.transparent,
+        assets: [
+          CustomThemeAsset(
+              path: 'assets/wallpaper.mp4', bytes: const [0, 0, 0, 24]),
+        ],
+      );
+      await store.installTheme(theme);
+
+      final container = ProviderContainer(
+        overrides: [
+          activeCustomThemeProvider.overrideWith((ref) async => theme),
+          customThemeStoreProvider.overrideWithValue(store),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(activeCustomThemeProvider.future);
+
+      final file = await container
+          .read(customThemeBackgroundVideoProvider.future)
+          .timeout(const Duration(seconds: 10));
+      expect(file, isNotNull);
+      expect(await file!.exists(), isTrue);
     });
   });
 
@@ -565,6 +635,37 @@ void main() {
       );
       final decoration = container.decoration! as BoxDecoration;
       expect(decoration.color, _currentSurface);
+    });
+
+    testWidgets('video wallpaper renders looping player behind content',
+        (tester) async {
+      final videoFile = File('desky_fake_loop.mp4');
+      addTearDown(() async {
+        try {
+          if (await videoFile.exists()) await videoFile.delete();
+        } catch (_) {}
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            customThemeBackgroundVideoProvider
+                .overrideWith((ref) async => videoFile),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: GlobalThemeBackground(
+                videoBackendFactory: _FakeVideoBackend.new,
+                child: Text('CONTEUDO'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TimerVideoBackground), findsOneWidget);
+      expect(find.text('CONTEUDO'), findsOneWidget);
     });
   });
 }

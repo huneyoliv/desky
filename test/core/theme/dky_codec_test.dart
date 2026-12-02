@@ -8,6 +8,25 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _png = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const _font = <int>[0, 1, 0, 0, 1, 2, 3, 4];
+const _mp4 = <int>[
+  0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32,
+  0x00, 0x00, 0x00, 0x00,
+];
+const _webm = <int>[0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x02, 0x03, 0x04];
+
+CustomTheme _videoTheme(List<int> bytes) => CustomTheme.create(
+      name: 'Video',
+      author: 'Autor',
+      palette: DeskyThemePalette.amoledLilac,
+      fonts: const CustomThemeFonts(
+        body: CustomThemeFont(family: 'Body'),
+        display: CustomThemeFont(family: 'Display'),
+        timer: CustomThemeFont(family: 'Timer'),
+      ),
+      background: const CustomThemeBackground.video('assets/movie.mp4'),
+      navigation: CustomThemeNavigation.solid,
+      assets: [CustomThemeAsset(path: 'assets/movie.mp4', bytes: bytes)],
+    );
 
 CustomTheme _theme() => CustomTheme.create(
       name: 'Meu Tema',
@@ -77,32 +96,36 @@ void main() {
     expect(decoded.assets, isEmpty);
   });
 
-  test('video is rejected on encode and decode', () {
-    final theme = _theme();
-    final manifest = _manifest(theme);
-    manifest['background'] = {'kind': 'video', 'asset': 'assets/movie.mp4'};
-    expect(
-      () => DkyCodec.decode(_package(manifest, {
-        'assets/wallpaper.png': _png,
-        'assets/body.ttf': _font,
-      })),
-      throwsA(isA<CustomThemeValidationException>()),
-    );
-    expect(
-      () => DkyCodec.encode(
-        CustomTheme.create(
-          name: 'Video',
-          author: 'Autor',
-          palette: DeskyThemePalette.amoledLilac,
-          fonts: const CustomThemeFonts(
-            body: CustomThemeFont(family: 'Body'),
-            display: CustomThemeFont(family: 'Display'),
-            timer: CustomThemeFont(family: 'Timer'),
-          ),
-          background: const CustomThemeBackground.video('assets/movie.mp4'),
-          navigation: CustomThemeNavigation.solid,
-        ),
+  test('video wallpaper roundtrips in the package', () {
+    final theme = _videoTheme(_mp4);
+    final decoded = DkyCodec.decode(DkyCodec.encode(theme));
+
+    expect(decoded.background.kind, CustomThemeBackgroundKind.video);
+    expect(decoded.background.asset, 'assets/movie.mp4');
+    expect(decoded.assets['assets/movie.mp4']!.bytes, _mp4);
+
+    final webmTheme = CustomTheme.create(
+      id: theme.id,
+      name: 'Video',
+      author: 'Autor',
+      palette: DeskyThemePalette.amoledLilac,
+      fonts: const CustomThemeFonts(
+        body: CustomThemeFont(family: 'Body'),
+        display: CustomThemeFont(family: 'Display'),
+        timer: CustomThemeFont(family: 'Timer'),
       ),
+      background: const CustomThemeBackground.video('assets/movie.webm'),
+      navigation: CustomThemeNavigation.solid,
+      assets: [CustomThemeAsset(path: 'assets/movie.webm', bytes: _webm)],
+    );
+    final decodedWebm = DkyCodec.decode(DkyCodec.encode(webmTheme));
+    expect(decodedWebm.assets['assets/movie.webm']!.bytes, _webm);
+  });
+
+  test('rejects video with invalid signature', () {
+    final theme = _videoTheme(const <int>[1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(
+      () => DkyCodec.encode(theme),
       throwsA(isA<CustomThemeValidationException>()),
     );
   });

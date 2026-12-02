@@ -17,6 +17,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _png = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const _font = <int>[0, 1, 0, 0, 1, 2, 3, 4];
+const _mp4 = <int>[
+  0x00,
+  0x00,
+  0x00,
+  0x18,
+  0x66,
+  0x74,
+  0x79,
+  0x70,
+  0x6d,
+  0x70,
+  0x34,
+  0x32,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+];
 
 CustomTheme _prebuilt() => CustomTheme.create(
       name: 'Meu tema',
@@ -70,6 +88,41 @@ void main() {
       expect(theme.assets['assets/font.ttf']!.bytes, _font);
       expect(theme.fonts.body.asset, 'assets/font.ttf');
       expect(theme.fonts.body.family, 'Minha Fonte');
+    });
+
+    test('builds a theme with looping video wallpaper', () {
+      final theme = buildCustomThemeFromState(
+        name: 'Tema video',
+        author: 'Autor',
+        base: DeskyThemePalette.midnightNavy,
+        colors: const {},
+        navigation: CustomThemeNavigation.transparent,
+        backgroundKind: 'video',
+        backgroundPreset: 'theme',
+        videoFileName: 'loop.mp4',
+        videoBytes: _mp4,
+      );
+
+      expect(theme.background.kind, CustomThemeBackgroundKind.video);
+      expect(theme.background.asset, 'assets/wallpaper.mp4');
+      expect(theme.assets['assets/wallpaper.mp4']!.bytes, _mp4);
+    });
+
+    test('rejects videos with invalid signature', () {
+      expect(
+        () => buildCustomThemeFromState(
+          name: 'Tema video',
+          author: 'Autor',
+          base: DeskyThemePalette.midnightNavy,
+          colors: const {},
+          navigation: CustomThemeNavigation.solid,
+          backgroundKind: 'video',
+          backgroundPreset: 'theme',
+          videoFileName: 'loop.mp4',
+          videoBytes: const <int>[1, 2, 3, 4, 5, 6, 7, 8],
+        ),
+        throwsA(isA<CustomThemeValidationException>()),
+      );
     });
 
     test('rejects invalid hex colors', () {

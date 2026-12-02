@@ -235,8 +235,13 @@ class ThemeSelectionDialog extends ConsumerWidget {
             icon: const Icon(Icons.file_open_outlined, size: 18),
             label: Text(t.tr('theme_custom_import', fallback: 'Importar')),
           ),
-          TextButton.icon(
+          ElevatedButton.icon(
             onPressed: () => _openEditor(context, ref),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: palette.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            ),
             icon: const Icon(Icons.add, size: 18),
             label: Text(t.tr('theme_custom_create', fallback: 'Criar')),
           ),

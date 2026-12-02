@@ -46,11 +46,6 @@ class CustomThemeStore {
   }
 
   Future<CustomThemeImportResult> installTheme(CustomTheme theme) async {
-    if (theme.background.kind == CustomThemeBackgroundKind.video) {
-      throw const CustomThemeValidationException(
-        'Video is not supported in theme packages.',
-      );
-    }
     final root = await _root();
     final existing = await load(theme.id);
     if (existing != null && existing.contentHash == theme.contentHash) {

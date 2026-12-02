@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/custom_theme.dart';
+import '../../../shared/widgets/global_theme_background.dart'
+    show kCustomThemeBackgroundScrimOpacity;
 import '../../../core/theme/theme_palette.dart';
 import '../theme_notifier.dart';
 
@@ -77,6 +80,28 @@ String _imageExtension(String fileName, List<int> bytes) {
   return ext == 'jpeg' ? 'jpg' : ext;
 }
 
+String _videoExtension(String fileName, List<int> bytes) {
+  final ext = fileName.split('.').last.toLowerCase();
+  const allowed = {'mp4', 'webm'};
+  // MP4: a caixa 'ftyp' deve ser a primeira (offset 4).
+  var looksMp4 = bytes.length >= 12 &&
+      bytes[4] == 0x66 &&
+      bytes[5] == 0x74 &&
+      bytes[6] == 0x79 &&
+      bytes[7] == 0x70;
+  // WebM/Matroska: EBML 0x1A45DFA3.
+  var looksWebm = bytes.length >= 4 &&
+      bytes[0] == 0x1a &&
+      bytes[1] == 0x45 &&
+      bytes[2] == 0xdf &&
+      bytes[3] == 0xa3;
+  if (!allowed.contains(ext) || !(looksMp4 || looksWebm)) {
+    throw const CustomThemeValidationException(
+        'Vídeo inválido: use MP4 ou WebM válidos.');
+  }
+  return ext;
+}
+
 /// Pure builder so the editor state can be tested without widgets.
 CustomTheme buildCustomThemeFromState({
   required String name,
@@ -90,6 +115,8 @@ CustomTheme buildCustomThemeFromState({
   List<int>? fontBytes,
   String? imageFileName,
   List<int>? imageBytes,
+  String? videoFileName,
+  List<int>? videoBytes,
 }) {
   final manifest = customPaletteToManifest(base)..remove('brightness');
   final resolved =
@@ -136,6 +163,18 @@ CustomTheme buildCustomThemeFromState({
     final path = '$_wallpaperBase.$ext';
     background = CustomThemeBackground.image(path);
     assets.add(CustomThemeAsset(path: path, bytes: imageBytes));
+  } else if (backgroundKind == 'video') {
+    if (videoBytes == null ||
+        videoBytes.isEmpty ||
+        videoFileName == null ||
+        videoFileName.isEmpty) {
+      throw const CustomThemeValidationException(
+          'Selecione um vídeo de fundo.');
+    }
+    final ext = _videoExtension(videoFileName, videoBytes);
+    final path = '$_wallpaperBase.$ext';
+    background = CustomThemeBackground.video(path);
+    assets.add(CustomThemeAsset(path: path, bytes: videoBytes));
   } else {
     background = CustomThemeBackground.preset(backgroundPreset);
   }
@@ -182,6 +221,8 @@ class _CustomThemeEditorDialogState
   List<int>? _fontBytes;
   String? _imageFileName;
   List<int>? _imageBytes;
+  String? _videoFileName;
+  List<int>? _videoBytes;
   String? _error;
   bool _saving = false;
 
@@ -237,6 +278,132 @@ class _CustomThemeEditorDialogState
     });
   }
 
+  Future<void> _pickVideo() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['mp4', 'webm'],
+      withData: true,
+    );
+    final file = picked?.files.single;
+    if (file == null) return;
+    setState(() {
+      _videoFileName = file.name;
+      _videoBytes = file.bytes;
+    });
+  }
+
+  Color? _tryHex(String raw) {
+    final match = RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(raw.trim());
+    if (match == null) return null;
+    return Color(0xff000000 | int.parse(match.group(1)!, radix: 16));
+  }
+
+  Color _colorOr(String key, Color fallback) =>
+      _tryHex(_colors[key]!.text) ?? fallback;
+
+  /// Live, didactic preview of the theme being built: wallpaper, scrim,
+  /// navigation bar (solid/transparent) and sample content.
+  Widget _buildPreview() {
+    final background = _colorOr('background', _base.background);
+    final surface = _colorOr('surface', _base.surface);
+    final primary = _colorOr('primary', _base.primary);
+    final textPrimary = _colorOr('textPrimary', _base.textPrimary);
+    final textSecondary = _colorOr('textSecondary', _base.textSecondary);
+
+    final Widget wallpaper;
+    if (_backgroundKind == 'image' &&
+        _imageBytes != null &&
+        _imageBytes!.isNotEmpty) {
+      wallpaper = Stack(fit: StackFit.expand, children: [
+        Image.memory(
+          Uint8List.fromList(_imageBytes!),
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+        ),
+        ColoredBox(
+            color: Colors.black
+                .withValues(alpha: kCustomThemeBackgroundScrimOpacity)),
+      ]);
+    } else if (_backgroundKind == 'video' && _videoFileName != null) {
+      wallpaper = Stack(fit: StackFit.expand, children: [
+        ColoredBox(color: Colors.black),
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.play_circle_fill,
+                  color: Colors.white70, size: 40),
+              const SizedBox(height: 6),
+              Text(
+                '$_videoFileName (loop)',
+                style: const TextStyle(color: Colors.white70, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ]);
+    } else {
+      wallpaper = ColoredBox(color: background);
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        height: 150,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            wallpaper,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Fake navigation bar: solid surface or transparent wallpaper.
+                Container(
+                  width: 48,
+                  color: _navigation == CustomThemeNavigation.transparent
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : surface,
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Pré-visualização',
+                            style: TextStyle(
+                                color: textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        ElevatedButton(
+                          onPressed: null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primary,
+                            disabledBackgroundColor: primary,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 8),
+                          ),
+                          child: Text('Estudar',
+                              style:
+                                  TextStyle(color: Colors.white, fontSize: 12)),
+                        ),
+                        const Spacer(),
+                        Text('Barras: ${_navigation.name}',
+                            style:
+                                TextStyle(color: textSecondary, fontSize: 10)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     setState(() {
@@ -259,6 +426,8 @@ class _CustomThemeEditorDialogState
         fontBytes: _fontBytes,
         imageFileName: _imageFileName,
         imageBytes: _imageBytes,
+        videoFileName: _videoFileName,
+        videoBytes: _videoBytes,
       );
       final result =
           await ref.read(customThemeStoreProvider).installTheme(theme);
@@ -309,6 +478,14 @@ class _CustomThemeEditorDialogState
               ],
             ),
             const Divider(height: 24),
+            Text(
+              'Ajuste as cores, o fundo e as barras laterais. Ao salvar, o tema '
+              'é aplicado e fica disponível para exportar como .dky.',
+              style: TextStyle(color: palette.textSecondary, fontSize: 11),
+            ),
+            const SizedBox(height: 12),
+            _buildPreview(),
+            const SizedBox(height: 12),
             Flexible(
               child: SingleChildScrollView(
                 child: Column(
@@ -344,6 +521,7 @@ class _CustomThemeEditorDialogState
                     for (final field in _editableColors) ...[
                       TextField(
                         controller: _colors[field.key],
+                        onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           labelText: '${field.label} (#RRGGBB)',
                         ),
@@ -362,6 +540,8 @@ class _CustomThemeEditorDialogState
                                   value: 'preset', child: Text('Preset')),
                               DropdownMenuItem(
                                   value: 'image', child: Text('Imagem')),
+                              DropdownMenuItem(
+                                  value: 'video', child: Text('Vídeo (loop)')),
                             ],
                             onChanged: (value) => setState(
                                 () => _backgroundKind = value ?? 'preset'),
@@ -392,6 +572,15 @@ class _CustomThemeEditorDialogState
                               onPressed: _pickImage,
                               icon: const Icon(Icons.image_outlined),
                               label: Text(_imageFileName ?? 'Escolher imagem'),
+                            ),
+                          ),
+                        if (_backgroundKind == 'video')
+                          Expanded(
+                            child: TextButton.icon(
+                              onPressed: _pickVideo,
+                              icon: const Icon(Icons.movie_outlined),
+                              label: Text(_videoFileName ??
+                                  'Escolher vídeo (MP4/WebM)'),
                             ),
                           ),
                       ],
