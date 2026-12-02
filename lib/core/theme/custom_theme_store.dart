@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import 'custom_theme.dart';
+import 'theme_spec.dart';
 import 'dky_codec.dart';
 
 class CustomThemeImportResult {
@@ -84,6 +85,74 @@ class CustomThemeStore {
       rethrow;
     }
     return CustomThemeImportResult(theme: installed, deduplicated: false);
+  }
+
+  /// Installs a Theme Studio spec (schema v2) with its assets atomically.
+  Future<void> installSpec(
+    ThemeSpec spec, {
+    Map<String, List<int>> assets = const {},
+  }) async {
+    final root = await _root();
+    if (!isCustomThemeUuid(spec.id)) {
+      throw const CustomThemeValidationException(
+        'Spec id must be a UUID.',
+      );
+    }
+    final stagingRoot = Directory(p.join(root.parent.path, 'themes-staging'));
+    await stagingRoot.create(recursive: true);
+    final staging = stagingRoot.createTempSync('spec-');
+    try {
+      final manifest = File(p.join(staging.path, DkyCodec.manifestPath));
+      await manifest.writeAsString(
+        jsonEncode(<String, Object?>{
+          'format': themeSpecFormat,
+          'schemaVersion': themeSpecSchemaVersion,
+          'id': spec.id,
+          'name': spec.name,
+          'author': spec.author,
+          'description': spec.description,
+          'version': spec.version,
+        }),
+        flush: true,
+      );
+      await File(p.join(staging.path, 'theme.json')).writeAsString(
+        jsonEncode(spec.toManifest()),
+        flush: true,
+      );
+      for (final entry in assets.entries) {
+        final relative = _safeRelative(entry.key);
+        final file = File(p.join(staging.path, relative));
+        if (!p.isWithin(staging.path, file.path)) {
+          throw CustomThemeValidationException('Unsafe asset path: $relative');
+        }
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(entry.value, flush: true);
+      }
+      final destination = Directory(p.join(root.path, spec.id));
+      await staging.rename(destination.path);
+    } catch (_) {
+      await _deleteStaging(stagingRoot, staging);
+      rethrow;
+    }
+  }
+
+  /// Loads the installed theme as a Theme Studio spec (schema v2). Legacy
+  /// v1 themes are transparently migrated so the editor and renderer see a
+  /// uniform model.
+  Future<ThemeSpec?> loadSpec(String id) async {
+    if (!isCustomThemeUuid(id)) return null;
+    final root = await _root();
+    final directory = Directory(p.join(root.path, id));
+    final manifest = File(p.join(directory.path, DkyCodec.manifestPath));
+    if (!await manifest.exists()) return null;
+    final archive = await _archiveFromDirectory(directory);
+    final spec = DkyCodec.decodeSpec(ZipEncoder().encode(archive));
+    if (spec.id != id) {
+      throw const CustomThemeValidationException(
+        'Installed theme ID does not match its directory.',
+      );
+    }
+    return spec;
   }
 
   Future<CustomTheme?> load(String id) async {

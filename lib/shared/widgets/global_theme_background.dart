@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/custom_theme.dart';
+import '../../core/theme/theme_spec.dart';
 import '../../core/theme/custom_theme_providers.dart';
 import '../../features/settings/theme_notifier.dart';
 import '../../features/timer/widgets/timer_video_background.dart';
@@ -45,6 +46,14 @@ final customThemeBackgroundVideoProvider = FutureProvider<File?>((ref) async {
 final customNavigationTransparentProvider = Provider<bool>((ref) {
   final active = ref.watch(activeCustomThemeProvider);
   return active.asData?.value?.navigation == CustomThemeNavigation.transparent;
+});
+
+/// Resolves the ThemeSurface for the navigation bar from the active spec.
+/// Returns null for presets and when no spec defines a navigationBar
+/// surface (preserving the current solid-palette behavior).
+final navigationBarSurfaceProvider = Provider<ThemeSurface?>((ref) {
+  final spec = ref.watch(activeSpecProvider).valueOrNull;
+  return spec?.surfaces[ThemeSurfaceIds.navigationBar];
 });
 
 /// Pinta a imagem de fundo do tema customizado ATRAS de todo o conteudo
