@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 
 import 'custom_theme.dart';
+import 'theme_spec.dart';
 
 /// Strict reader/writer for self-contained Desky theme packages.
 class DkyCodec {
@@ -427,6 +428,217 @@ class DkyCodec {
     }
     if (!valid) {
       throw CustomThemeValidationException('Invalid asset signature: $path');
+    }
+  }
+
+  /// Encodes a Theme Studio spec (schema v2) as a self-contained package.
+  ///
+  /// Layout: manifest.json (metadata + asset list), theme.json (ThemeSpec),
+  /// optional preview.png and every referenced asset at its declared path.
+  static List<int> encodeSpec({
+    required ThemeSpec spec,
+    required Map<String, List<int>> assets,
+    List<int>? previewPng,
+  }) {
+    final manifest = <String, Object?>{
+      'format': themeSpecFormat,
+      'schemaVersion': themeSpecSchemaVersion,
+      'id': spec.id,
+      'name': spec.name,
+      'author': spec.author,
+      'description': spec.description,
+      'version': spec.version,
+      'assets': assets.keys
+          .map((path) => <String, Object?>{
+                'path': path,
+                'size': assets[path]!.length,
+                'sha256': cryptoSha256(assets[path]!),
+              })
+          .toList(growable: false),
+    };
+    final themeJson = utf8.encode(jsonEncode(spec.toManifest()));
+    final manifestJson = utf8.encode(jsonEncode(manifest));
+    if (themeJson.length > maxManifestBytes ||
+        manifestJson.length > maxManifestBytes) {
+      throw const CustomThemeValidationException('Manifest is too large.');
+    }
+    final archive = Archive();
+    archive.add(ArchiveFile.bytes(manifestPath, manifestJson));
+    archive.add(ArchiveFile.bytes('theme.json', themeJson));
+    var total = manifestJson.length + themeJson.length;
+    if (previewPng != null) {
+      total += previewPng.length;
+      archive.add(ArchiveFile.bytes('preview.png', previewPng));
+    }
+    for (final entry in assets.entries) {
+      _safePath(entry.key);
+      if (entry.value.length > maxAssetBytes) {
+        throw CustomThemeValidationException(
+            'Asset is too large: ${entry.key}');
+      }
+      total += entry.value.length;
+      archive.add(ArchiveFile.bytes(entry.key, entry.value));
+    }
+    if (total > maxUncompressedBytes) {
+      throw const CustomThemeValidationException(
+          'Theme package exceeds the uncompressed size limit.');
+    }
+    final bytes = ZipEncoder().encode(archive);
+    if (bytes.length > maxPackageBytes) {
+      throw const CustomThemeValidationException('Theme package is too large.');
+    }
+    // Export only packages that also pass the strict import validation.
+    decodeSpec(bytes);
+    return Uint8List.fromList(bytes);
+  }
+
+  /// Decodes a package into a ThemeSpec. Accepts schema v2 packages and
+  /// migrates legacy v1 packages (CustomTheme) into the spec model.
+  static ThemeSpec decodeSpec(List<int> bytes) {
+    if (bytes.length > maxPackageBytes) {
+      throw const CustomThemeValidationException('Theme package is too large.');
+    }
+    final archive = ZipDecoder().decodeBytes(bytes);
+    if (archive.length > maxEntries + 1) {
+      throw const CustomThemeValidationException('Too many package entries.');
+    }
+    final entries = <String, ArchiveFile>{};
+    for (final entry in archive) {
+      if (!entry.isFile || entry.isSymbolicLink) {
+        throw CustomThemeValidationException(
+            'Directories and links are not allowed: ${entry.name}');
+      }
+      _safePath(entry.name);
+      final key = entry.name.toLowerCase();
+      if (entries.containsKey(key)) {
+        throw CustomThemeValidationException(
+            'Duplicate case-insensitive entry: ${entry.name}');
+      }
+      entries[key] = entry;
+    }
+    final manifestEntry = entries[manifestPath];
+    if (manifestEntry == null) {
+      throw const CustomThemeValidationException('manifest.json is missing.');
+    }
+    final manifest =
+        _map(jsonDecode(utf8.decode(_read(manifestEntry))), 'manifest');
+    if (manifest['format'] != themeSpecFormat) {
+      throw const CustomThemeValidationException('Unsupported theme format.');
+    }
+    final schemaVersion = _integer(manifest['schemaVersion'], 'schemaVersion');
+    if (schemaVersion == 2) {
+      final themeEntry = entries['theme.json'];
+      if (themeEntry == null) {
+        throw const CustomThemeValidationException('theme.json is missing.');
+      }
+      final spec =
+          ThemeSpec.fromManifest(jsonDecode(utf8.decode(_read(themeEntry))));
+      _validateSpecAssets(spec, entries);
+      return spec;
+    }
+    if (schemaVersion == 1) {
+      final legacy = decode(bytes);
+      return migrateCustomTheme(legacy);
+    }
+    throw CustomThemeValidationException(
+        'Unsupported schema version: ${schemaVersion.toString()}');
+  }
+
+  /// Maps a schema v1 [CustomTheme] into the Theme Studio spec model.
+  static ThemeSpec migrateCustomTheme(CustomTheme theme) {
+    final typography = <TypographyRole, TextStyleSpec>{};
+    CustomThemeFont? roleFont(CustomThemeFont font) =>
+        font.asset == null ? null : font;
+    final body = roleFont(theme.fonts.body);
+    if (body != null) {
+      typography[TypographyRole.app] = TextStyleSpec(
+        fontAssetId: body.asset,
+      );
+    }
+    final timer = roleFont(theme.fonts.timer);
+    if (timer != null) {
+      typography[TypographyRole.timer] = TextStyleSpec(
+        fontAssetId: timer.asset,
+      );
+    }
+    final wallpaper = theme.background.kind == CustomThemeBackgroundKind.image
+        ? ThemeWallpaper(
+            kind: 'image',
+            assetId: theme.background.asset,
+          )
+        : theme.background.kind == CustomThemeBackgroundKind.video
+            ? ThemeWallpaper(
+                kind: 'video',
+                assetId: theme.background.asset,
+              )
+            : ThemeWallpaper(
+                kind: 'color',
+                color: customPaletteToManifest(theme.palette)['background']
+                    as String?,
+              );
+    final navTransparent =
+        theme.navigation == CustomThemeNavigation.transparent;
+    return ThemeSpec(
+      id: theme.id,
+      name: theme.name,
+      author: theme.author,
+      description: '',
+      version: 1,
+      basePresetId: theme.palette.id,
+      palette: (customPaletteToManifest(theme.palette)
+            ..remove('brightness'))
+          .map((key, value) => MapEntry(key, value! as String)),
+      typography: typography,
+      wallpaper: wallpaper,
+      surfaces: navTransparent
+          ? const <String, ThemeSurface>{
+              ThemeSurfaceIds.navigationBar: ThemeSurface(
+                style: SurfaceStyle.transparent,
+              ),
+            }
+          : const <String, ThemeSurface>{},
+      overrides: const <String, Map<String, Object>>{},
+      screenOverrides: const <String, Map<String, Map<String, Object>>>{},
+    );
+  }
+
+  /// Validates that every asset referenced by the spec exists in the
+  /// package with a coherent signature and size.
+  static void _validateSpecAssets(
+      ThemeSpec spec, Map<String, ArchiveFile> entries) {
+    final references = <String, String>{};
+    for (final role in spec.typography.values) {
+      final assetId = role.fontAssetId;
+      if (assetId != null) references[assetId.toLowerCase()] = 'font';
+    }
+    final wallpaper = spec.wallpaper;
+    if (wallpaper.kind == 'image') {
+      final assetId = wallpaper.assetId;
+      if (assetId == null) {
+        throw const CustomThemeValidationException(
+            'Wallpaper image asset is missing.');
+      }
+      references[assetId.toLowerCase()] = 'image';
+    }
+    if (wallpaper.kind == 'video') {
+      final assetId = wallpaper.assetId;
+      if (assetId == null) {
+        throw const CustomThemeValidationException(
+            'Wallpaper video asset is missing.');
+      }
+      references[assetId.toLowerCase()] = 'video';
+    }
+    for (final reference in references.entries) {
+      final entry = entries[reference.key];
+      if (entry == null) {
+        throw CustomThemeValidationException('Missing asset: ${reference.key}');
+      }
+      final bytes = _read(entry);
+      if (bytes.length > maxAssetBytes) {
+        throw CustomThemeValidationException(
+            'Asset is too large: ${reference.key}');
+      }
+      _validateMagic(reference.key, reference.value, bytes);
     }
   }
 }

@@ -629,8 +629,9 @@ class ThemeSpec {
       throw ThemeSpecValidationException(
           'Unsupported schema version: $schemaVersion');
     }
-    final palette = _specMap(map['palette'], 'palette')
-        .map((k, v) => MapEntry(k, _specColor(v, k)));
+    final palette = Map.fromEntries(_specMap(map['palette'], 'palette').entries
+        .where((entry) => entry.key != 'brightness')
+        .map((entry) => MapEntry(entry.key, _specColor(entry.value, entry.key))));
     final typography = <TypographyRole, TextStyleSpec>{};
     final typographyMap = map['typography'] == null
         ? const <String, dynamic>{}
@@ -647,10 +648,7 @@ class ThemeSpec {
       name: _sanitizeSpecText(_specText(map['name'], 'name'), 'name', 80),
       author:
           _sanitizeSpecText(_specText(map['author'], 'author'), 'author', 80),
-      description: map['description'] == null
-          ? ''
-          : _sanitizeSpecText(
-              _specText(map['description'], 'description'), 'description', 400),
+      description: map['description'] is String && (map['description'] as String).trim().isNotEmpty ? _sanitizeSpecText(map['description'] as String, 'description', 400) : '',
       version:
           map['version'] == null ? 1 : _specInteger(map['version'], 'version'),
       basePresetId: _specText(map['basePresetId'], 'basePresetId'),
