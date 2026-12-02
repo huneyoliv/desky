@@ -1,16 +1,26 @@
-import 'dart:convert';
-
-import 'package:archive/archive.dart';
 import 'package:desky/core/theme/custom_theme.dart';
 import 'package:desky/core/theme/dky_codec.dart';
 import 'package:desky/core/theme/theme_palette.dart';
 import 'package:desky/core/theme/theme_spec.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _png = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const _mp4 = <int>[
-  0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32,
-  0x00, 0x00, 0x00, 0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x18,
+  0x66,
+  0x74,
+  0x79,
+  0x70,
+  0x6d,
+  0x70,
+  0x34,
+  0x32,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
 ];
 const _font = <int>[0, 1, 0, 0, 1, 2, 3, 4];
 
@@ -24,8 +34,8 @@ ThemeSpec _spec() => ThemeSpec(
       palette: _palette(),
       typography: const {
         TypographyRole.app: TextStyleSpec(fontAssetId: 'assets/fonts/body.ttf'),
-        TypographyRole.timer: TextStyleSpec(
-            fontAssetId: 'assets/fonts/timer.ttf', size: 64.0),
+        TypographyRole.timer:
+            TextStyleSpec(fontAssetId: 'assets/fonts/timer.ttf', size: 64.0),
       },
       wallpaper: const ThemeWallpaper(
           kind: 'video', assetId: 'assets/videos/loop.mp4', blur: 2.0),
@@ -147,10 +157,9 @@ void main() {
     expect(spec.basePresetId, legacy.palette.id);
     expect(spec.palette['primary'],
         '#${DeskyThemePalette.midnightNavy.primary.value.toRadixString(16).substring(2).toUpperCase()}');
-    expect(spec.typography[TypographyRole.app]!.fontAssetId,
-        'assets/font.ttf');
-    expect(spec.typography[TypographyRole.timer]!.fontAssetId,
-        'assets/font.ttf');
+    expect(spec.typography[TypographyRole.app]!.fontAssetId, 'assets/font.ttf');
+    expect(
+        spec.typography[TypographyRole.timer]!.fontAssetId, 'assets/font.ttf');
     expect(spec.wallpaper.kind, 'video');
     expect(
       spec.surfaces[ThemeSurfaceIds.navigationBar]!.style,

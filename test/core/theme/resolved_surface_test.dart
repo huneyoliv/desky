@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,20 +19,22 @@ void main() {
           const ThemeSurface(style: SurfaceStyle.transparent),
           DeskyThemePalette.midnightNavy.surface);
       expect(decoration, isNull);
-      expect(ResolvedSurface.wantsBlur(
-          const ThemeSurface(style: SurfaceStyle.transparent)), isFalse);
+      expect(
+          ResolvedSurface.wantsBlur(
+              const ThemeSurface(style: SurfaceStyle.transparent)),
+          isFalse);
     });
 
     test('frosted glass keeps fill with opacity and border', () {
       final surface = const ThemeSurface(
-            style: SurfaceStyle.frosted,
-            fillColor: '#000000',
-            fillOpacity: 0.3,
-            blurSigma: 18.0,
-            borderColor: '#FFFFFF',
-            borderOpacity: 0.1,
-            borderWidth: 1.0,
-          );
+        style: SurfaceStyle.frosted,
+        fillColor: '#000000',
+        fillOpacity: 0.3,
+        blurSigma: 18.0,
+        borderColor: '#FFFFFF',
+        borderOpacity: 0.1,
+        borderWidth: 1.0,
+      );
       expect(ResolvedSurface.wantsBlur(surface), isTrue);
       final decoration = ResolvedSurface.decoration(
           surface, DeskyThemePalette.midnightNavy.surface)!;
@@ -44,10 +44,10 @@ void main() {
 
     test('gradient and radius are preserved', () {
       final surface = const ThemeSurface(
-            style: SurfaceStyle.gradient,
-            gradient: ['#FF00FF', '#00FF00'],
-            radius: 16.0,
-          );
+        style: SurfaceStyle.gradient,
+        gradient: ['#FF00FF', '#00FF00'],
+        radius: 16.0,
+      );
       final decoration = ResolvedSurface.decoration(
           surface, DeskyThemePalette.midnightNavy.surface)!;
       final gradient = decoration.gradient! as LinearGradient;
@@ -58,13 +58,14 @@ void main() {
   });
 
   group('ResolvedSurface.glassSurface', () {
-    testWidgets('frosted surface wraps child in BackdropFilter', (tester) async {
+    testWidgets('frosted surface wraps child in BackdropFilter',
+        (tester) async {
       const surface = ThemeSurface(
-            style: SurfaceStyle.frosted,
-            fillColor: '#000000',
-            fillOpacity: 0.3,
-            blurSigma: 12.0,
-          );
+        style: SurfaceStyle.frosted,
+        fillColor: '#000000',
+        fillOpacity: 0.3,
+        blurSigma: 12.0,
+      );
       await tester.pumpWidget(
         MaterialApp(
           home: Stack(

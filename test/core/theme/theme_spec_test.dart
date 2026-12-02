@@ -1,4 +1,3 @@
-import 'package:desky/core/theme/theme_palette.dart';
 import 'package:desky/core/theme/theme_spec.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,8 +37,19 @@ Map<String, Object?> _manifest() => <String, Object?>{
           'weight': 700,
           'size': 64.0,
           'color': '#FFFFFF',
-          'outline': {'enabled': true, 'color': '#000000', 'width': 2.0, 'opacity': 0.9},
-          'shadow': {'color': '#000000', 'opacity': 0.5, 'offsetX': 0.0, 'offsetY': 2.0, 'blur': 6.0},
+          'outline': {
+            'enabled': true,
+            'color': '#000000',
+            'width': 2.0,
+            'opacity': 0.9
+          },
+          'shadow': {
+            'color': '#000000',
+            'opacity': 0.5,
+            'offsetX': 0.0,
+            'offsetY': 2.0,
+            'blur': 6.0
+          },
           'glow': {'color': '#A78BFA', 'radius': 12.0, 'opacity': 0.6},
         },
       },
@@ -105,24 +115,24 @@ void main() {
 
     expect(
       spec.overrideFor(
-          componentId: 'timer.startButton', property: 'fillColor',
+          componentId: 'timer.startButton',
+          property: 'fillColor',
           screenId: 'screen.timer'),
       '#00FF00',
     );
     expect(
       spec.overrideFor(
-          componentId: 'timer.startButton', property: 'fillColor',
+          componentId: 'timer.startButton',
+          property: 'fillColor',
           screenId: 'screen.pdfReader'),
       '#FF00FF',
     );
     expect(
-      spec.overrideFor(
-          componentId: 'timer.startButton', property: 'radius'),
+      spec.overrideFor(componentId: 'timer.startButton', property: 'radius'),
       24.0,
     );
     expect(
-      spec.overrideFor(
-          componentId: 'timer.digits', property: 'fillColor'),
+      spec.overrideFor(componentId: 'timer.digits', property: 'fillColor'),
       isNull,
     );
   });
@@ -142,8 +152,8 @@ void main() {
         throwsA(isA<ThemeSpecValidationException>()));
 
     final badBlur = _manifest();
-    ((badBlur['surfaces'] as Map)['surface.navigationBar'] as Map)['blurSigma'] =
-        999;
+    ((badBlur['surfaces'] as Map)['surface.navigationBar']
+        as Map)['blurSigma'] = 999;
     expect(() => ThemeSpec.fromManifest(badBlur),
         throwsA(isA<ThemeSpecValidationException>()));
   });
