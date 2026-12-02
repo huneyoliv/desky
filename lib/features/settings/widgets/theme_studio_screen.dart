@@ -36,11 +36,7 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(themeStudioDraftProvider);
     final draft = state.draft;
-    return ProviderScope(
-      overrides: [
-        themeStudioDraftProvider.overrideWith((ref) => _controller),
-      ],
-      child: Scaffold(
+    return Scaffold(
         appBar: AppBar(
           title: const Text('Desky Theme Studio'),
           actions: [
@@ -110,7 +106,6 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 
