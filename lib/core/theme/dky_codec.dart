@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:uuid/uuid.dart';
 import 'package:flutter/material.dart';
 
 import 'custom_theme.dart';
+import 'theme_palette.dart';
 import 'theme_spec.dart';
 
 /// Strict reader/writer for self-contained Desky theme packages.
@@ -585,8 +587,7 @@ class DkyCodec {
       description: '',
       version: 1,
       basePresetId: theme.palette.id,
-      palette: (customPaletteToManifest(theme.palette)
-            ..remove('brightness'))
+      palette: (customPaletteToManifest(theme.palette)..remove('brightness'))
           .map((key, value) => MapEntry(key, value! as String)),
       typography: typography,
       wallpaper: wallpaper,
@@ -600,6 +601,136 @@ class DkyCodec {
       overrides: const <String, Map<String, Object>>{},
       screenOverrides: const <String, Map<String, Map<String, Object>>>{},
     );
+  }
+
+  /// Builds the starting draft for the Studio from a palette: full palette,
+  /// default surfaces (solid shell), color wallpaper and empty typography.
+  static ThemeSpec initialSpecFromPalette(
+    DeskyThemePalette palette, {
+    String name = 'Novo tema',
+    String author = 'Voce',
+  }) {
+    String hex(Color c) =>
+        '#${c.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+    final id = const Uuid().v4();
+    return ThemeSpec(
+      id: id,
+      name: name,
+      author: author,
+      description: '',
+      version: 1,
+      basePresetId: palette.id,
+      palette: <String, String>{
+        'background': hex(palette.background),
+        'surface': hex(palette.surface),
+        'surfaceLight': hex(palette.surfaceLight),
+        'card': hex(palette.card),
+        'border': hex(palette.border),
+        'primary': hex(palette.primary),
+        'primaryDark': hex(palette.primaryDark),
+        'primaryLight': hex(palette.primaryLight),
+        'accent': hex(palette.accent),
+        'accentDark': hex(palette.accentDark),
+        'outline': hex(palette.outline),
+        'textPrimary': hex(palette.textPrimary),
+        'textSecondary': hex(palette.textSecondary),
+        'textMuted': hex(palette.textMuted),
+        'heatmapL1': hex(palette.heatmapL1),
+        'heatmapL2': hex(palette.heatmapL2),
+        'heatmapL3': hex(palette.heatmapL3),
+        'heatmapL4': hex(palette.heatmapL4),
+      },
+      typography: const <TypographyRole, TextStyleSpec>{},
+      wallpaper: ThemeWallpaper(
+        kind: 'color',
+        color: hex(palette.background),
+      ),
+      surfaces: const <String, ThemeSurface>{},
+      overrides: const <String, Map<String, Object>>{},
+      screenOverrides: const <String, Map<String, Map<String, Object>>>{},
+    );
+  }
+
+  /// Bridges a ThemeSpec back into the legacy pipeline (palette, fonts,
+  /// background, navigation) so installed v2 themes keep rendering through
+  /// the existing activeCustomThemeProvider until the renderer migrates.
+  static CustomTheme customThemeFromSpec(ThemeSpec spec) {
+    final background = spec.wallpaper.kind == 'image'
+        ? CustomThemeBackground.image(spec.wallpaper.assetId!)
+        : spec.wallpaper.kind == 'video'
+            ? CustomThemeBackground.video(spec.wallpaper.assetId!)
+            : const CustomThemeBackground.preset('theme');
+    final navTransparent =
+        spec.surfaces[ThemeSurfaceIds.navigationBar]?.style ==
+            SurfaceStyle.transparent;
+    return CustomTheme.create(
+      id: spec.id,
+      name: spec.name,
+      author: spec.author,
+      palette: _paletteFromSpec(spec),
+      fonts: CustomThemeFonts(
+        body: spec.typography[TypographyRole.app]?.fontAssetId == null
+            ? const CustomThemeFont(family: 'Body')
+            : CustomThemeFont(
+                family: 'App',
+                asset: spec.typography[TypographyRole.app]!.fontAssetId,
+              ),
+        display: const CustomThemeFont(family: 'Display'),
+        timer: spec.typography[TypographyRole.timer]?.fontAssetId == null
+            ? const CustomThemeFont(family: 'Timer')
+            : CustomThemeFont(
+                family: 'Timer',
+                asset: spec.typography[TypographyRole.timer]!.fontAssetId,
+              ),
+      ),
+      background: background,
+      navigation: navTransparent
+          ? CustomThemeNavigation.transparent
+          : CustomThemeNavigation.solid,
+    );
+  }
+
+  /// Rebuilds a DeskyThemePalette from the spec's palette map, deriving
+  /// brightness from the background luminance.
+  static DeskyThemePalette _paletteFromSpec(ThemeSpec spec) {
+    final colors = <String, Color>{
+      for (final entry in spec.palette.entries)
+        entry.key: _specColor(entry.value),
+    };
+    final background = colors['background'] ?? const Color(0xFF000000);
+    final luminance = 0.299 * background.red +
+        0.587 * background.green +
+        0.114 * background.blue;
+    final brightness = luminance > 160 ? Brightness.light : Brightness.dark;
+    return DeskyThemePalette(
+      id: spec.basePresetId == 'custom' ? spec.id : spec.basePresetId,
+      nameKey: 'studio_custom',
+      brightness: brightness,
+      background: colors['background'] ?? background,
+      surface: colors['surface'] ?? background,
+      surfaceLight: colors['surfaceLight'] ?? background,
+      card: colors['card'] ?? background,
+      border: colors['border'] ?? background,
+      primary: colors['primary'] ?? background,
+      primaryDark: colors['primaryDark'] ?? background,
+      primaryLight: colors['primaryLight'] ?? background,
+      accent: colors['accent'] ?? background,
+      accentDark: colors['accentDark'] ?? background,
+      outline: colors['outline'] ?? background,
+      textPrimary: colors['textPrimary'] ?? background,
+      textSecondary: colors['textSecondary'] ?? background,
+      textMuted: colors['textMuted'] ?? background,
+      heatmapL1: colors['heatmapL1'] ?? background,
+      heatmapL2: colors['heatmapL2'] ?? background,
+      heatmapL3: colors['heatmapL3'] ?? background,
+      heatmapL4: colors['heatmapL4'] ?? background,
+    );
+  }
+
+  static Color _specColor(String hex) {
+    final match = RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(hex.trim());
+    if (match == null) return const Color(0xFF000000);
+    return Color(0xff000000 | int.parse(match.group(1)!, radix: 16));
   }
 
   /// Validates that every asset referenced by the spec exists in the

@@ -7,7 +7,8 @@ import '../../../core/theme/custom_theme.dart';
 import '../../../core/theme/custom_theme_providers.dart';
 import '../../../core/theme/theme_palette.dart';
 import '../theme_notifier.dart';
-import 'custom_theme_editor_dialog.dart';
+import '../../../core/theme/dky_codec.dart';
+import 'theme_studio_screen.dart';
 
 class ThemeSelectionDialog extends ConsumerWidget {
   const ThemeSelectionDialog({super.key});
@@ -328,9 +329,14 @@ class ThemeSelectionDialog extends ConsumerWidget {
   }
 
   Future<void> _openEditor(BuildContext context, WidgetRef ref) async {
-    await showDialog(
-      context: context,
-      builder: (_) => const CustomThemeEditorDialog(),
+    final palette =
+        DeskyThemePalette.fromId(ref.read(themeNotifierProvider).id);
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ThemeStudioScreen(
+          initialSpec: DkyCodec.initialSpecFromPalette(palette),
+        ),
+      ),
     );
     ref.invalidate(customThemeCatalogProvider);
   }

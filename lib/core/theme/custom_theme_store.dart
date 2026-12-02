@@ -197,6 +197,41 @@ class CustomThemeStore {
     return file;
   }
 
+  /// Exports an installed spec (schema v2) as a portable .dky package.
+  Future<void> exportSpec(String id, String destinationPath) async {
+    final spec = await loadSpec(id);
+    if (spec == null) {
+      throw StateError('Theme is not installed: $id');
+    }
+    final root = await _root();
+    final directory = Directory(p.join(root.path, id));
+    final assets = <String, List<int>>{};
+    await for (final entity
+        in directory.list(recursive: true, followLinks: false)) {
+      if (entity is! File) continue;
+      final relative =
+          p.relative(entity.path, from: directory.path).replaceAll('\\\\', '/');
+      if (relative == DkyCodec.manifestPath || relative == 'theme.json') {
+        continue;
+      }
+      assets[relative] = await entity.readAsBytes();
+    }
+    final bytes = DkyCodec.encodeSpec(spec: spec, assets: assets);
+    final destination = File(destinationPath);
+    if (await destination.exists()) {
+      throw StateError('Destination already exists: $destinationPath');
+    }
+    await destination.parent.create(recursive: true);
+    final temporary = File('$destinationPath.tmp-${const Uuid().v4()}');
+    try {
+      await temporary.writeAsBytes(bytes, flush: true);
+      await temporary.rename(destination.path);
+    } catch (_) {
+      if (await temporary.exists()) await temporary.delete();
+      rethrow;
+    }
+  }
+
   Future<CustomTheme> exportTheme(String id, String destinationPath) async {
     final theme = await load(id);
     if (theme == null) {

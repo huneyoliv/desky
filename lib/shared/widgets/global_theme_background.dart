@@ -56,6 +56,13 @@ final navigationBarSurfaceProvider = Provider<ThemeSurface?>((ref) {
   return spec?.surfaces[ThemeSurfaceIds.navigationBar];
 });
 
+/// Resolves the ThemeSurface for the top bar from the active spec.
+/// Returns null for presets and when no spec defines a topBar surface.
+final topBarSurfaceProvider = Provider<ThemeSurface?>((ref) {
+  final spec = ref.watch(activeSpecProvider).valueOrNull;
+  return spec?.surfaces[ThemeSurfaceIds.topBar];
+});
+
 /// Pinta a imagem de fundo do tema customizado ATRAS de todo o conteudo
 /// (inclusive sidebar/top tabs), com scrim fixo de
 /// [kCustomThemeBackgroundScrimOpacity].

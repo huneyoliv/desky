@@ -7,6 +7,8 @@ import '../../core/theme/theme_palette.dart';
 import '../../features/auth/auth_notifier.dart';
 import '../../features/notifications/widgets/notification_bell.dart';
 import 'global_theme_background.dart';
+import '../../core/theme/resolved_surface.dart';
+import '../../core/theme/theme_spec.dart';
 import 'sidebar_nav.dart';
 
 /// Optional Classic YPT layout: the sidebar's destinations as tabs along the
@@ -44,43 +46,63 @@ class ClassicTopTabs extends ConsumerWidget {
     final navigationTransparent =
         ref.watch(customNavigationTransparentProvider);
 
-    return Container(
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: navigationTransparent ? Colors.transparent : palette.surface,
-        border: Border(bottom: BorderSide(color: palette.border)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            // Scrolls sideways when the window is too narrow for every tab.
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final item in SidebarNav.items)
-                    _TopTab(
-                      key: ValueKey('classic-top-tab-${item.route}'),
-                      item: item,
-                      label: t.tr(item.keyName, fallback: item.defaultTitle),
-                      selected: item.route == active,
-                      onTap: () => context.go(item.route),
-                    ),
-                ],
+    final topSurfaceSpec = ref.watch(topBarSurfaceProvider);
+    return _topTabsGlass(
+      surface: topSurfaceSpec,
+      fallbackColor: palette.surface,
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: navigationTransparent ? Colors.transparent : palette.surface,
+          border: Border(bottom: BorderSide(color: palette.border)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              // Scrolls sideways when the window is too narrow for every tab.
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final item in SidebarNav.items)
+                      _TopTab(
+                        key: ValueKey('classic-top-tab-${item.route}'),
+                        item: item,
+                        label: t.tr(item.keyName, fallback: item.defaultTitle),
+                        selected: item.route == active,
+                        onTap: () => context.go(item.route),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 4),
-          const NotificationBell(),
-          IconButton(
-            icon:
-                Icon(Icons.logout_rounded, color: palette.textMuted, size: 20),
-            tooltip: t.tr('logout', fallback: 'Sair'),
-            onPressed: () => ref.read(authStateProvider.notifier).logout(),
-          ),
-        ],
+            const SizedBox(width: 4),
+            const NotificationBell(),
+            IconButton(
+              icon: Icon(Icons.logout_rounded,
+                  color: palette.textMuted, size: 20),
+              tooltip: t.tr('logout', fallback: 'Sair'),
+              onPressed: () => ref.read(authStateProvider.notifier).logout(),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  /// Wraps the top tabs in the Theme Studio glass surface when the active
+  /// spec defines a topBar surface. Presets keep the plain Container.
+  Widget _topTabsGlass({
+    required ThemeSurface? surface,
+    required Color fallbackColor,
+    required Widget child,
+  }) {
+    if (surface == null) return child;
+    return ResolvedSurface.glassSurface(
+      surface: surface,
+      fallbackColor: fallbackColor,
+      child: child,
     );
   }
 }
