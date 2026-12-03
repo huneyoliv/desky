@@ -14,7 +14,6 @@ import 'package:desky/data/repositories/timer_repository.dart';
 import 'package:desky/features/auth/auth_notifier.dart';
 import 'package:desky/features/settings/theme_notifier.dart';
 import 'package:desky/features/settings/theme_studio_controller.dart';
-import 'package:desky/features/settings/widgets/theme_studio_preview.dart';
 import 'package:desky/features/settings/widgets/theme_studio_screen.dart';
 import 'package:desky/features/timer/timer_notifier.dart';
 import 'package:desky/shared/widgets/sidebar_nav.dart';
