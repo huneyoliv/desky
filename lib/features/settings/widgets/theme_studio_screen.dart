@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/theme_component_ids.dart';
 import '../../../core/theme/theme_spec.dart';
-import '../../../core/theme/dky_codec.dart';
 import '../theme_notifier.dart';
 import '../theme_studio_controller.dart';
 import 'studio_surface_editor.dart';
+import 'studio_wallpaper_editor.dart';
 import 'theme_studio_preview.dart';
 
 /// Desky Theme Studio: full-screen visual theme editor.
@@ -37,83 +37,84 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
     final state = ref.watch(themeStudioDraftProvider);
     final draft = state.draft;
     return Scaffold(
-        appBar: AppBar(
-          title: const Text('Desky Theme Studio'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.undo),
-              tooltip: 'Desfazer',
-              onPressed: state.canUndo ? () => _controller.undo() : null,
+      appBar: AppBar(
+        title: const Text('Desky Theme Studio'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.undo),
+            tooltip: 'Desfazer',
+            onPressed: state.canUndo ? () => _controller.undo() : null,
+          ),
+          IconButton(
+            icon: const Icon(Icons.redo),
+            tooltip: 'Refazer',
+            onPressed: state.canRedo ? () => _controller.redo() : null,
+          ),
+          const SizedBox(width: 8),
+          _MetadataField(
+            label: 'Nome',
+            initial: draft.name,
+            onCommit: (value) => _controller.mutate(
+              (spec) => spec.copyWith(name: value),
             ),
-            IconButton(
-              icon: const Icon(Icons.redo),
-              tooltip: 'Refazer',
-              onPressed: state.canRedo ? () => _controller.redo() : null,
+          ),
+          _MetadataField(
+            label: 'Autor',
+            initial: draft.author,
+            onCommit: (value) => _controller.mutate(
+              (spec) => spec.copyWith(author: value),
             ),
-            const SizedBox(width: 8),
-            _MetadataField(
-              label: 'Nome',
-              initial: draft.name,
-              onCommit: (value) => _controller.mutate(
-                (spec) => spec.copyWith(name: value),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: state.dirty ? () => _save(context) : null,
+            child: const Text('Salvar'),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: () => _apply(context),
+            child: const Text('Aplicar'),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: () => _export(context),
+            child: const Text('Exportar .dky'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: 'Sair do editor',
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
+      body: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: const ThemeStudioPreview(
+                    screenId: ThemeComponentIds.screenTimer),
               ),
             ),
-            _MetadataField(
-              label: 'Autor',
-              initial: draft.author,
-              onCommit: (value) => _controller.mutate(
-                (spec) => spec.copyWith(author: value),
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: state.dirty ? () => _save(context) : null,
-              child: const Text('Salvar'),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton(
-              onPressed: () => _apply(context),
-              child: const Text('Aplicar'),
-            ),
-            const SizedBox(width: 8),
-            TextButton(
-              onPressed: () => _export(context),
-              child: const Text('Exportar .dky'),
-            ),
-            IconButton(
-              icon: const Icon(Icons.close),
-              tooltip: 'Sair do editor',
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-            const SizedBox(width: 12),
-          ],
-        ),
-        body: Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: const ThemeStudioPreview(
-                      screenId: ThemeComponentIds.screenTimer),
-                ),
-              ),
-            ),
-            SizedBox(
-              width: 340,
-              child: _ContextualPanel(state: state),
-            ),
-          ],
-        ),
+          ),
+          SizedBox(
+            width: 340,
+            child: _ContextualPanel(state: state),
+          ),
+        ],
+      ),
     );
   }
 
   Future<void> _save(BuildContext context) async {
     final store = ref.read(customThemeStoreProvider);
     final draft = _controller.draft;
+    final resources = ref.read(studioResourcesProvider);
     try {
-      await store.installSpec(draft);
+      await store.installSpec(draft, assets: resources);
       _controller.markSaved();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -132,10 +133,15 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
   Future<void> _apply(BuildContext context) async {
     final store = ref.read(customThemeStoreProvider);
     final draft = _controller.draft;
+    final resources = ref.read(studioResourcesProvider);
     try {
-      await store.installSpec(draft);
-      final legacy = DkyCodec.customThemeFromSpec(draft);
-      await ref.read(themeNotifierProvider.notifier).setCustomTheme(legacy);
+      await store.installSpec(draft, assets: resources);
+      // The v2-aware load() returns the legacy view with real asset bytes,
+      // so image/video wallpapers and fonts render through the v1 pipeline.
+      final legacy = await store.load(draft.id);
+      if (legacy != null) {
+        await ref.read(themeNotifierProvider.notifier).setCustomTheme(legacy);
+      }
       _controller.markSaved();
     } catch (error) {
       if (context.mounted) {
@@ -231,6 +237,10 @@ class _ContextualPanel extends ConsumerWidget {
       case ThemeComponentIds.timerStartButton:
         title = 'Botao INICIAR';
         body = const SurfaceEditor(surfaceId: ThemeSurfaceIds.cards);
+        break;
+      case ThemeComponentIds.backgroundWallpaper:
+        title = 'Fundo e wallpaper';
+        body = WallpaperEditor(screenId: ThemeComponentIds.screenTimer);
         break;
       default:
         title = 'Selecionar componente';

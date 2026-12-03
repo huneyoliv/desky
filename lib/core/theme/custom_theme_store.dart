@@ -162,13 +162,46 @@ class CustomThemeStore {
     final manifest = File(p.join(directory.path, DkyCodec.manifestPath));
     if (!await manifest.exists()) return null;
     final archive = await _archiveFromDirectory(directory);
-    final theme = DkyCodec.decode(ZipEncoder().encode(archive));
+    final encoded = ZipEncoder().encode(archive);
+    CustomTheme theme;
+    try {
+      theme = DkyCodec.decode(encoded);
+    } on CustomThemeValidationException {
+      // Schema v2 package: build the legacy view with the real asset
+      // bytes so the v1 pipeline (catalog, hydration, background) keeps
+      // working uniformly.
+      final spec = DkyCodec.decodeSpec(encoded);
+      theme = DkyCodec.customThemeFromSpec(
+        spec,
+        assetBytes: await _readSpecAssets(directory, spec),
+      );
+    }
     if (theme.id != id) {
       throw const CustomThemeValidationException(
         'Installed theme ID does not match its directory.',
       );
     }
     return theme;
+  }
+
+  /// Reads the asset bytes referenced by the spec from its directory.
+  Future<Map<String, List<int>>> _readSpecAssets(
+    Directory directory,
+    ThemeSpec spec,
+  ) async {
+    final result = <String, List<int>>{};
+    final references = <String>[
+      for (final role in spec.typography.values)
+        if (role.fontAssetId != null) role.fontAssetId!,
+      if (spec.wallpaper.assetId != null) spec.wallpaper.assetId!,
+    ];
+    for (final reference in references) {
+      final file = File(p.join(directory.path, reference));
+      if (!p.isWithin(directory.path, file.path)) continue;
+      if (!await file.exists()) continue;
+      result[reference] = await file.readAsBytes();
+    }
+    return result;
   }
 
   Future<List<CustomTheme>> listThemes() async {

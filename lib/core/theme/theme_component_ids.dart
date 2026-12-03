@@ -41,6 +41,9 @@ class ThemeComponentIds {
   static const String timerSubjectSelector = 'timer.subjectSelector';
   static const String timerHeader = 'timer.header';
 
+  // Editor-only selection ids (never referenced by stored themes).
+  static const String backgroundWallpaper = 'background.wallpaper';
+
   // Generic component families.
   static const String buttonsPrimary = 'buttons.primary';
   static const String buttonsSecondary = 'buttons.secondary';

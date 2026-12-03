@@ -654,7 +654,10 @@ class DkyCodec {
   /// Bridges a ThemeSpec back into the legacy pipeline (palette, fonts,
   /// background, navigation) so installed v2 themes keep rendering through
   /// the existing activeCustomThemeProvider until the renderer migrates.
-  static CustomTheme customThemeFromSpec(ThemeSpec spec) {
+  static CustomTheme customThemeFromSpec(
+    ThemeSpec spec, {
+    Map<String, List<int>> assetBytes = const <String, List<int>>{},
+  }) {
     final background = spec.wallpaper.kind == 'image'
         ? CustomThemeBackground.image(spec.wallpaper.assetId!)
         : spec.wallpaper.kind == 'video'
@@ -663,6 +666,17 @@ class DkyCodec {
     final navTransparent =
         spec.surfaces[ThemeSurfaceIds.navigationBar]?.style ==
             SurfaceStyle.transparent;
+    final assets = <CustomThemeAsset>[];
+    void addAsset(String? assetId) {
+      if (assetId == null) return;
+      final bytes = assetBytes[assetId] ?? const <int>[];
+      assets.add(CustomThemeAsset(path: assetId, bytes: bytes));
+    }
+
+    addAsset(spec.typography[TypographyRole.app]?.fontAssetId);
+    addAsset(spec.typography[TypographyRole.timer]?.fontAssetId);
+    addAsset(spec.wallpaper.assetId);
+
     return CustomTheme.create(
       id: spec.id,
       name: spec.name,
@@ -687,6 +701,7 @@ class DkyCodec {
       navigation: navTransparent
           ? CustomThemeNavigation.transparent
           : CustomThemeNavigation.solid,
+      assets: assets,
     );
   }
 

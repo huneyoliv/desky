@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,10 +11,10 @@ import '../../../shared/widgets/sidebar_nav.dart';
 import '../../../shared/widgets/classic_top_tabs.dart';
 import '../theme_studio_controller.dart';
 
-/// File backing for an imported resource during the editing session.
+/// Bytes backing for an imported resource during the editing session.
 /// Keys are the stable relative asset ids used in the exported package.
 final studioResourcesProvider =
-    StateProvider<Map<String, File>>((ref) => <String, File>{});
+    StateProvider<Map<String, Uint8List>>((ref) => <String, Uint8List>{});
 
 /// Selection-region wrapper. Visual highlight/outline live ONLY in the
 /// editor and are never part of the exported theme.
@@ -73,15 +74,85 @@ class PreviewWallpaper extends ConsumerWidget {
     final wallpaper = state.draft.wallpaper.forScreen(screenId);
     Widget base;
     if (wallpaper.kind == 'image' || wallpaper.kind == 'video') {
-      final file = resources[wallpaper.assetId];
-      base = file == null
-          ? ColoredBox(color: Color(0xFF101018))
-          : Image.file(file, fit: _fit(wallpaper.fit), gaplessPlayback: true);
+      final bytes = resources[wallpaper.assetId];
+      base = bytes == null
+          ? const ColoredBox(color: Color(0xFF101018))
+          : Image.memory(bytes,
+              fit: _fit(wallpaper.fit), gaplessPlayback: true);
     } else {
       base =
           ColoredBox(color: _color(wallpaper.color) ?? const Color(0xFF000000));
     }
-    return Positioned.fill(child: base);
+    // Effects from the spec: blur, brightness/contrast/saturation matrix,
+    // opacity, dim, overlay color and gradient.
+    Widget decorated = base;
+    if (wallpaper.blur > 0) {
+      decorated = ClipRect(
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(
+            sigmaX: wallpaper.blur,
+            sigmaY: wallpaper.blur,
+          ),
+          child: decorated,
+        ),
+      );
+    }
+    if (wallpaper.brightness != 1 ||
+        wallpaper.contrast != 1 ||
+        wallpaper.saturation != 1) {
+      decorated = ColorFiltered(
+        colorFilter: ColorFilter.matrix(
+          _effectsMatrix(
+            brightness: wallpaper.brightness,
+            contrast: wallpaper.contrast,
+            saturation: wallpaper.saturation,
+          ),
+        ),
+        child: decorated,
+      );
+    }
+    if (wallpaper.opacity < 1) {
+      decorated = Opacity(
+        opacity: wallpaper.opacity.clamp(0.0, 1.0),
+        child: decorated,
+      );
+    }
+    final children = <Widget>[Positioned.fill(child: decorated)];
+    if (wallpaper.dim > 0) {
+      children.add(
+        Positioned.fill(
+          child: ColoredBox(
+            color: Colors.black.withValues(alpha: wallpaper.dim),
+          ),
+        ),
+      );
+    }
+    if (wallpaper.overlayColor != null) {
+      children.add(
+        Positioned.fill(
+          child: ColoredBox(
+              color: _color(wallpaper.overlayColor) ?? Colors.transparent),
+        ),
+      );
+    }
+    if (wallpaper.gradient != null && wallpaper.gradient!.isNotEmpty) {
+      children.add(
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: wallpaper.gradient!
+                    .map((c) => _color(c) ?? Colors.transparent)
+                    .toList(growable: false),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Stack(children: children);
   }
 }
 
@@ -96,6 +167,40 @@ BoxFit _fit(WallpaperFit fit) {
     case WallpaperFit.none:
       return BoxFit.none;
   }
+}
+
+List<double> _effectsMatrix({
+  required double brightness,
+  required double contrast,
+  required double saturation,
+}) {
+  final s = saturation;
+  final sr = (1 - s) * 0.2126, sg = (1 - s) * 0.7152, sb = (1 - s) * 0.0722;
+  final c = contrast;
+  final t = (1.0 - c) / 2;
+  final b = brightness * c;
+  return <double>[
+    (sr + s) * b,
+    sg * b,
+    sb * b,
+    0,
+    t * 255,
+    sr * b,
+    (sg + s) * b,
+    sb * b,
+    0,
+    t * 255,
+    sr * b,
+    sg * b,
+    (sb + s) * b,
+    0,
+    t * 255,
+    0,
+    0,
+    0,
+    1,
+    0,
+  ];
 }
 
 Color? _color(String? hex) {
@@ -123,6 +228,29 @@ class ThemeStudioPreview extends ConsumerWidget {
         fit: StackFit.expand,
         children: [
           PreviewWallpaper(screenId: screenId),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => ref
+                    .read(themeStudioDraftProvider.notifier)
+                    .select(ThemeComponentIds.backgroundWallpaper),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.wallpaper, size: 16, color: Colors.white),
+                    SizedBox(width: 4),
+                    Text('Fundo',
+                        style: TextStyle(color: Colors.white, fontSize: 12)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
