@@ -27,115 +27,137 @@ class ThemeStudioScreen extends ConsumerStatefulWidget {
 
 class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
   late final ThemeStudioController _controller;
+  late final void Function() _removeStateListener;
 
   @override
   void initState() {
     super.initState();
     _controller = ThemeStudioController(initial: widget.initialSpec);
+    // The screen owns the controller and rebuilds itself on every change;
+    // descendants receive it through the nested provider scope below.
+    _removeStateListener = _controller.addListener(_onStateChanged);
+  }
+
+  void _onStateChanged(ThemeStudioState state) {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _removeStateListener();
+    // The nested autoDispose provider owns the controller lifecycle and
+    // disposes it when the scope unmounts; disposing here too would throw.
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(themeStudioDraftProvider);
+    final state = _controller.view;
     final draft = state.draft;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Desky Theme Studio'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.undo),
-            tooltip: 'Desfazer',
-            onPressed: state.canUndo ? () => _controller.undo() : null,
-          ),
-          IconButton(
-            icon: const Icon(Icons.redo),
-            tooltip: 'Refazer',
-            onPressed: state.canRedo ? () => _controller.redo() : null,
-          ),
-          const SizedBox(width: 8),
-          FilledButton(
-            onPressed: state.dirty ? () => _save(context) : null,
-            child: const Text('Salvar'),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton(
-            onPressed: () => _apply(context),
-            child: const Text('Aplicar'),
-          ),
-          const SizedBox(width: 8),
-          TextButton(
-            onPressed: () => _export(context),
-            child: const Text('Exportar .dky'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close),
-            tooltip: 'Sair do editor',
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: Column(
-        children: [
-          Material(
-            color: Theme.of(context).colorScheme.surface,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
+    return ProviderScope(
+      overrides: [
+        themeStudioDraftProvider.overrideWith((ref) => _controller),
+      ],
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Desky Theme Studio'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.undo),
+              tooltip: 'Desfazer',
+              onPressed: state.canUndo ? () => _controller.undo() : null,
+            ),
+            IconButton(
+              icon: const Icon(Icons.redo),
+              tooltip: 'Refazer',
+              onPressed: state.canRedo ? () => _controller.redo() : null,
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: state.dirty ? () => _save(context) : null,
+              child: const Text('Salvar'),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: () => _apply(context),
+              child: const Text('Aplicar'),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () => _export(context),
+              child: const Text('Exportar .dky'),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: 'Sair do editor',
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: Column(
+          children: [
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _MetadataField(
+                      label: 'Nome do tema',
+                      initial: draft.name,
+                      width: 180,
+                      onCommit: (value) => _controller.mutate(
+                        (spec) => spec.copyWith(name: value),
+                      ),
+                    ),
+                    _MetadataField(
+                      label: 'Autor',
+                      initial: draft.author,
+                      width: 140,
+                      onCommit: (value) => _controller.mutate(
+                        (spec) => spec.copyWith(author: value),
+                      ),
+                    ),
+                    Text('Base: ${draft.basePresetId}',
+                        style: Theme.of(context).textTheme.bodySmall),
+                    if (state.dirty)
+                      Text(
+                        'Nao salvo',
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontSize: 12),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: Row(
                 children: [
-                  _MetadataField(
-                    label: 'Nome do tema',
-                    initial: draft.name,
-                    width: 180,
-                    onCommit: (value) => _controller.mutate(
-                      (spec) => spec.copyWith(name: value),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: const ThemeStudioPreview(
+                            screenId: ThemeComponentIds.screenTimer),
+                      ),
                     ),
                   ),
-                  _MetadataField(
-                    label: 'Autor',
-                    initial: draft.author,
-                    width: 140,
-                    onCommit: (value) => _controller.mutate(
-                      (spec) => spec.copyWith(author: value),
-                    ),
+                  SizedBox(
+                    width: 340,
+                    child: _ContextualPanel(state: state),
                   ),
-                  Text('Base: ${draft.basePresetId}',
-                      style: Theme.of(context).textTheme.bodySmall),
-                  if (state.dirty)
-                    Text(
-                      'Nao salvo',
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                          fontSize: 12),
-                    ),
                 ],
               ),
             ),
-          ),
-          Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: const ThemeStudioPreview(
-                          screenId: ThemeComponentIds.screenTimer),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: 340,
-                  child: _ContextualPanel(state: state),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

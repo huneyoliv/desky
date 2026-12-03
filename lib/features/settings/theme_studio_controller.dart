@@ -60,6 +60,10 @@ class ThemeStudioController extends StateNotifier<ThemeStudioState> {
 
   ThemeSpec get draft => state.draft;
 
+  /// Public read-only view of the state (StateNotifier.state is protected
+  /// outside the class); the screen listens to this notifier directly.
+  ThemeStudioState get view => state;
+
   void select(StudioSelection? componentId) {
     state = state.copyWith(selection: componentId);
   }

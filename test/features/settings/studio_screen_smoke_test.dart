@@ -80,5 +80,10 @@ void main() {
 
     expect(find.byType(SidebarNav), findsOneWidget);
     expect(find.text('Componentes e recursos'), findsOneWidget);
+
+    // Unmount before the test ends so provider disposal cancels the
+    // TimerNotifier's periodic tick (pending-timer invariant).
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
   });
 }
