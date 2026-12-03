@@ -3,7 +3,6 @@ import 'package:desky/core/theme/theme_palette.dart';
 import 'package:desky/core/theme/theme_spec.dart';
 import 'package:desky/features/settings/theme_studio_controller.dart';
 import 'package:desky/features/settings/widgets/studio_fonts.dart';
-import 'package:desky/features/settings/widgets/theme_studio_preview.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
