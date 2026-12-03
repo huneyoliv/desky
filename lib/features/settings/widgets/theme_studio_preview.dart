@@ -10,6 +10,7 @@ import '../../../core/theme/theme_spec.dart';
 import '../../../shared/widgets/sidebar_nav.dart';
 import '../../../shared/widgets/classic_top_tabs.dart';
 import '../theme_studio_controller.dart';
+import 'studio_fonts.dart';
 
 /// Bytes backing for an imported resource during the editing session.
 /// Keys are the stable relative asset ids used in the exported package.
@@ -301,10 +302,13 @@ class _TimerPreviewPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final draft = ref.watch(themeStudioDraftProvider).draft;
     final timerStyle = draft.typography[TypographyRole.timer];
+    final aliases = ref.watch(studioFontAliasesProvider).valueOrNull ??
+        const <String, String>{};
     final baseStyle = Theme.of(context).textTheme.displayLarge ??
         const TextStyle(fontSize: 64);
     final digitsStyle = _applySpec(baseStyle, timerStyle,
-        fallbackColor: Theme.of(context).colorScheme.onSurface);
+        fallbackColor: Theme.of(context).colorScheme.onSurface,
+        fontAlias: timerStyle == null ? null : aliases[timerStyle.fontAssetId]);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -340,8 +344,12 @@ TextStyle _applySpec(
   TextStyle base,
   TextStyleSpec? spec, {
   required Color fallbackColor,
+  String? fontAlias,
 }) {
   if (spec == null) return base;
+  if (fontAlias != null) {
+    base = base.copyWith(fontFamily: fontAlias);
+  }
   Color color = base.color ?? fallbackColor;
   if (spec.color != null) {
     final match =

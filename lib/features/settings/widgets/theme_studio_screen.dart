@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -243,15 +245,8 @@ class _ContextualPanel extends ConsumerWidget {
         body = WallpaperEditor(screenId: ThemeComponentIds.screenTimer);
         break;
       default:
-        title = 'Selecionar componente';
-        body = const Padding(
-          padding: EdgeInsets.all(16),
-          child: Text(
-            'Clique em um componente da previa para editar suas '
-            'propriedades: barra lateral, barra superior, cronometro '
-            'ou botao INICIAR.',
-          ),
-        );
+        title = 'Componentes e recursos';
+        body = const _ResourcesPanel();
     }
     return Card(
       margin: const EdgeInsets.all(12),
@@ -270,6 +265,110 @@ class _ContextualPanel extends ConsumerWidget {
   }
 }
 
+/// Resource manager (v1): lists every imported asset with size and
+/// usage, and removes both the bytes and any spec references.
+class _ResourcesPanel extends ConsumerWidget {
+  const _ResourcesPanel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final resources = ref.watch(studioResourcesProvider);
+    final draft = ref.watch(themeStudioDraftProvider).draft;
+    final entries = resources.entries.toList(growable: false);
+    if (entries.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text(
+          'Clique em um componente da previa para editar suas '
+          'propriedades, ou importe imagens/videos no painel de Fundo '
+          'e fontes no painel do Cronometro.',
+        ),
+      );
+    }
+    return ListView(
+      shrinkWrap: true,
+      children: [
+        for (final entry in entries)
+          ListTile(
+            dense: true,
+            leading: Icon(
+              entry.key.startsWith('assets/fonts/')
+                  ? Icons.text_fields
+                  : entry.key.startsWith('assets/videos/')
+                      ? Icons.movie
+                      : Icons.image,
+            ),
+            title: Text(entry.key,
+                style: const TextStyle(fontSize: 12),
+                overflow: TextOverflow.ellipsis),
+            subtitle: Text(_usageLabel(draft, entry),
+                style: const TextStyle(fontSize: 11)),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline, size: 18),
+              tooltip: 'Remover recurso',
+              onPressed: () => _remove(ref, entry.key),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _usageLabel(ThemeSpec draft, MapEntry<String, Uint8List> entry) {
+    final size = '${(entry.value.length / 1024).toStringAsFixed(0)} KB';
+    final usedAsWallpaper = draft.wallpaper.assetId == entry.key ||
+        draft.wallpaper.perScreen.values
+            .any((wallpaper) => wallpaper.assetId == entry.key);
+    final usedAsFont =
+        draft.typography.values.any((style) => style.fontAssetId == entry.key);
+    final usage = usedAsWallpaper || usedAsFont ? 'em uso' : 'nao utilizado';
+    return '$size · $usage';
+  }
+
+  void _remove(WidgetRef ref, String assetId) {
+    ref.read(studioResourcesProvider.notifier).state = {
+      for (final entry in ref.read(studioResourcesProvider).entries)
+        if (entry.key != assetId) entry.key: entry.value,
+    };
+    ref.read(themeStudioDraftProvider.notifier).mutate((spec) {
+      var wallpaper = spec.wallpaper;
+      if (wallpaper.assetId == assetId) {
+        wallpaper = const ThemeWallpaper(kind: 'color', color: '#000000');
+      }
+      final typography = Map.of(spec.typography);
+      for (final role in typography.keys.toList()) {
+        final style = typography[role]!;
+        if (style.fontAssetId == assetId) {
+          typography[role] = TextStyleSpec(
+            weight: style.weight,
+            size: style.size,
+            letterSpacing: style.letterSpacing,
+            height: style.height,
+            color: style.color,
+            opacity: style.opacity,
+            outline: style.outline,
+            shadow: style.shadow,
+            glow: style.glow,
+          );
+        }
+      }
+      return ThemeSpec(
+        id: spec.id,
+        name: spec.name,
+        author: spec.author,
+        description: spec.description,
+        version: spec.version,
+        basePresetId: spec.basePresetId,
+        palette: spec.palette,
+        typography: typography,
+        wallpaper: wallpaper,
+        surfaces: spec.surfaces,
+        overrides: spec.overrides,
+        screenOverrides: spec.screenOverrides,
+      );
+    });
+  }
+}
+
 /// Edits the timer typography role of the draft (color, size, outline).
 class _TimerTypographyEditor extends ConsumerWidget {
   const _TimerTypographyEditor();
@@ -282,6 +381,52 @@ class _TimerTypographyEditor extends ConsumerWidget {
     return ListView(
       shrinkWrap: true,
       children: [
+        OutlinedButton.icon(
+          icon: const Icon(Icons.text_fields),
+          label: const Text('Importar fonte (TTF/OTF)'),
+          onPressed: () async {
+            final picked = await FilePicker.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: ['ttf', 'otf'],
+              withData: true,
+            );
+            if (picked == null || picked.files.isEmpty) return;
+            final file = picked.files.single;
+            final bytes = file.bytes;
+            if (bytes == null || bytes.isEmpty) return;
+            final safeName =
+                file.name.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
+            const assetId = 'assets/fonts/';
+            final fontAssetId = assetId + safeName;
+            ref.read(studioResourcesProvider.notifier).state = {
+              ...ref.read(studioResourcesProvider),
+              fontAssetId: Uint8List.fromList(bytes),
+            };
+            ref.read(themeStudioDraftProvider.notifier).mutate(
+                  (s) => _withTimer(
+                    s,
+                    TextStyleSpec(
+                      fontAssetId: fontAssetId,
+                      weight: spec.weight,
+                      size: spec.size,
+                      letterSpacing: spec.letterSpacing,
+                      height: spec.height,
+                      color: spec.color,
+                      opacity: spec.opacity,
+                      outline: spec.outline,
+                      shadow: spec.shadow,
+                      glow: spec.glow,
+                    ),
+                  ),
+                );
+          },
+        ),
+        if (spec.fontAssetId != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text('Fonte: ${spec.fontAssetId}',
+                style: Theme.of(context).textTheme.bodySmall),
+          ),
         _hexField(ref, 'Cor dos numeros', spec.color, (hex) {
           ref.read(themeStudioDraftProvider.notifier).mutate(
                 (s) => _withTimer(
