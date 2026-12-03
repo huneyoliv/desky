@@ -63,6 +63,15 @@ class WallpaperEditor extends ConsumerWidget {
           ),
         ],
         _fitDropdown(ref, wallpaper),
+        _slider(ref, 'Escala', effective.scale, 4,
+            (v) => _commitWallpaper(ref, wallpaper, scale: v),
+            group: 'wp-scale'),
+        _slider(ref, 'Posicao horizontal', effective.offsetX, 1,
+            (v) => _commitWallpaper(ref, wallpaper, offsetX: v),
+            group: 'wp-offsetX'),
+        _slider(ref, 'Posicao vertical', effective.offsetY, 1,
+            (v) => _commitWallpaper(ref, wallpaper, offsetY: v),
+            group: 'wp-offsetY'),
         _slider(ref, 'Opacidade', effective.opacity, 1,
             (v) => _commitWallpaper(ref, wallpaper, opacity: v),
             group: 'wp-opacity'),
@@ -109,6 +118,9 @@ class WallpaperEditor extends ConsumerWidget {
     double? blur,
     double? dim,
     String? overlayColor,
+    double? scale,
+    double? offsetX,
+    double? offsetY,
   }) {
     ref.read(themeStudioDraftProvider.notifier).mutate(
       (spec) {
@@ -117,9 +129,9 @@ class WallpaperEditor extends ConsumerWidget {
           color: color ?? current.color,
           assetId: assetId ?? current.assetId,
           fit: fit ?? current.fit,
-          scale: current.scale,
-          offsetX: current.offsetX,
-          offsetY: current.offsetY,
+          scale: scale ?? current.scale,
+          offsetX: offsetX ?? current.offsetX,
+          offsetY: offsetY ?? current.offsetY,
           opacity: opacity ?? current.opacity,
           brightness: brightness ?? current.brightness,
           contrast: contrast ?? current.contrast,
@@ -162,9 +174,7 @@ class WallpaperEditor extends ConsumerWidget {
     final folder = kind == 'image' ? 'images' : 'videos';
     final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
     final assetId = 'assets/$folder/$safeName';
-    ref
-        .read(studioResourcesProvider.notifier)
-        .state = {
+    ref.read(studioResourcesProvider.notifier).state = {
       ...ref.read(studioResourcesProvider),
       assetId: Uint8List.fromList(bytes),
     };

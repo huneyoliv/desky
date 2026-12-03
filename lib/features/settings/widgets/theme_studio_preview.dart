@@ -118,7 +118,19 @@ class PreviewWallpaper extends ConsumerWidget {
         child: decorated,
       );
     }
-    final children = <Widget>[Positioned.fill(child: decorated)];
+    Widget scaled = decorated;
+    if (wallpaper.scale != 1 ||
+        wallpaper.offsetX != 0 ||
+        wallpaper.offsetY != 0) {
+      scaled = Transform(
+        transform: Matrix4.identity()
+          ..translate(wallpaper.offsetX, wallpaper.offsetY, 0)
+          ..scale(wallpaper.scale),
+        alignment: Alignment.center,
+        child: decorated,
+      );
+    }
+    final children = <Widget>[Positioned.fill(child: scaled)];
     if (wallpaper.dim > 0) {
       children.add(
         Positioned.fill(
