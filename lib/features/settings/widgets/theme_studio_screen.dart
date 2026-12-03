@@ -53,21 +53,6 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
             onPressed: state.canRedo ? () => _controller.redo() : null,
           ),
           const SizedBox(width: 8),
-          _MetadataField(
-            label: 'Nome',
-            initial: draft.name,
-            onCommit: (value) => _controller.mutate(
-              (spec) => spec.copyWith(name: value),
-            ),
-          ),
-          _MetadataField(
-            label: 'Autor',
-            initial: draft.author,
-            onCommit: (value) => _controller.mutate(
-              (spec) => spec.copyWith(author: value),
-            ),
-          ),
-          const SizedBox(width: 8),
           FilledButton(
             onPressed: state.dirty ? () => _save(context) : null,
             child: const Text('Salvar'),
@@ -90,21 +75,65 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
           const SizedBox(width: 12),
         ],
       ),
-      body: Row(
+      body: Column(
         children: [
-          Expanded(
+          Material(
+            color: Theme.of(context).colorScheme.surface,
             child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: const ThemeStudioPreview(
-                    screenId: ThemeComponentIds.screenTimer),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _MetadataField(
+                    label: 'Nome do tema',
+                    initial: draft.name,
+                    width: 180,
+                    onCommit: (value) => _controller.mutate(
+                      (spec) => spec.copyWith(name: value),
+                    ),
+                  ),
+                  _MetadataField(
+                    label: 'Autor',
+                    initial: draft.author,
+                    width: 140,
+                    onCommit: (value) => _controller.mutate(
+                      (spec) => spec.copyWith(author: value),
+                    ),
+                  ),
+                  Text('Base: ${draft.basePresetId}',
+                      style: Theme.of(context).textTheme.bodySmall),
+                  if (state.dirty)
+                    Text(
+                      'Nao salvo',
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 12),
+                    ),
+                ],
               ),
             ),
           ),
-          SizedBox(
-            width: 340,
-            child: _ContextualPanel(state: state),
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: const ThemeStudioPreview(
+                          screenId: ThemeComponentIds.screenTimer),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 340,
+                  child: _ContextualPanel(state: state),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -182,10 +211,14 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
 /// Compact metadata fields shown inline in the top bar.
 class _MetadataField extends StatefulWidget {
   const _MetadataField(
-      {required this.label, required this.initial, required this.onCommit});
+      {required this.label,
+      required this.initial,
+      required this.onCommit,
+      this.width = 140});
   final String label;
   final String initial;
   final ValueChanged<String> onCommit;
+  final double width;
   @override
   State<_MetadataField> createState() => _MetadataFieldState();
 }
@@ -202,7 +235,7 @@ class _MetadataFieldState extends State<_MetadataField> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 140,
+      width: widget.width,
       child: TextField(
         controller: _controller,
         decoration: InputDecoration(labelText: widget.label, isDense: true),
