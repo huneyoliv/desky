@@ -16,6 +16,7 @@ import 'package:desky/features/settings/theme_notifier.dart';
 import 'package:desky/features/settings/theme_studio_controller.dart';
 import 'package:desky/features/settings/widgets/theme_studio_screen.dart';
 import 'package:desky/features/timer/timer_notifier.dart';
+import 'package:desky/shared/widgets/classic_top_tabs.dart';
 import 'package:desky/shared/widgets/sidebar_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,7 +80,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(SidebarNav), findsOneWidget);
+    expect(tester.widget<SidebarNav>(find.byType(SidebarNav)).previewMode,
+        isTrue);
+    expect(
+      tester.widget<ClassicTopTabs>(find.byType(ClassicTopTabs)).previewMode,
+      isTrue,
+    );
     expect(find.text('Componentes e recursos'), findsOneWidget);
+
+    // Tapping a real shell destination selects its surface; previewMode and
+    // the selection wrapper prevent GoRouter/logout actions from running.
+    await tester.tap(find.text('Cronômetro').first);
+    await tester.pump();
+    expect(find.text('Barra lateral'), findsOneWidget);
 
     // Unmount before the test ends so provider disposal cancels the
     // TimerNotifier's periodic tick (pending-timer invariant).

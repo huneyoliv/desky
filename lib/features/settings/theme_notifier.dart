@@ -5,11 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/custom_theme.dart';
 import '../../core/theme/custom_theme_store.dart';
 import '../../core/theme/theme_palette.dart';
+import '../../core/theme/theme_signing_providers.dart';
 import '../../data/repositories/settings_repository.dart';
 import 'settings_notifier.dart';
 
 final customThemeStoreProvider = Provider<CustomThemeStore>((ref) {
-  return CustomThemeStore();
+  return CustomThemeStore(
+    signingService: ref.watch(themeSigningServiceProvider),
+  );
 });
 
 final themeNotifierProvider =

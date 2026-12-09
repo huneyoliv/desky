@@ -1,10 +1,10 @@
-import 'dart:typed_data';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/resolved_surface.dart';
+import '../../../core/theme/resolved_text_style.dart';
 import '../../../core/theme/theme_component_ids.dart';
 import '../../../core/theme/theme_spec.dart';
 import '../../../shared/widgets/sidebar_nav.dart';
@@ -12,10 +12,13 @@ import '../../../shared/widgets/classic_top_tabs.dart';
 import '../theme_studio_controller.dart';
 import 'studio_fonts.dart';
 
-/// Bytes backing for an imported resource during the editing session.
-/// Keys are the stable relative asset ids used in the exported package.
-final studioResourcesProvider =
-    StateProvider<Map<String, Uint8List>>((ref) => <String, Uint8List>{});
+/// Bytes backing the current editing revision. This auto-disposed view is
+/// derived from the same controller snapshot as the spec, so imports,
+/// removals, undo and redo can never leave resources out of sync.
+final studioResourcesProvider = Provider.autoDispose<StudioResources>(
+  (ref) => ref.watch(themeStudioDraftProvider).resources,
+  dependencies: <ProviderOrFamily>[themeStudioDraftProvider],
+);
 
 /// Selection-region wrapper. Visual highlight/outline live ONLY in the
 /// editor and are never part of the exported theme.
@@ -63,6 +66,47 @@ class _SelectableRegionState extends ConsumerState<SelectableRegion> {
   }
 }
 
+/// Explicit video placeholder: video bytes are never decoded as an image.
+class StudioVideoPlaceholder extends StatelessWidget {
+  const StudioVideoPlaceholder({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const ColoredBox(
+      key: Key('studio-video-placeholder'),
+      color: Color(0xFF101018),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.movie_outlined, color: Colors.white70, size: 32),
+            SizedBox(height: 6),
+            Text(
+              'Prévia de vídeo no aplicativo',
+              style: TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class StudioImagePlaceholder extends StatelessWidget {
+  const StudioImagePlaceholder({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const ColoredBox(
+      key: Key('studio-image-placeholder'),
+      color: Color(0xFF101018),
+      child: Center(
+        child: Icon(Icons.image_outlined, color: Colors.white70, size: 32),
+      ),
+    );
+  }
+}
+
 /// Renders the wallpaper layer from the DRAFT spec (not the active theme).
 class PreviewWallpaper extends ConsumerWidget {
   const PreviewWallpaper({super.key, required this.screenId});
@@ -74,12 +118,21 @@ class PreviewWallpaper extends ConsumerWidget {
     final resources = ref.watch(studioResourcesProvider);
     final wallpaper = state.draft.wallpaper.forScreen(screenId);
     Widget base;
-    if (wallpaper.kind == 'image' || wallpaper.kind == 'video') {
+    if (wallpaper.kind == 'video') {
+      // Never hand compressed video bytes to Image.memory. The app renderer
+      // owns playback; the Studio deliberately shows a lightweight preview.
+      base = const StudioVideoPlaceholder();
+    } else if (wallpaper.kind == 'image') {
       final bytes = resources[wallpaper.assetId];
       base = bytes == null
-          ? const ColoredBox(color: Color(0xFF101018))
-          : Image.memory(bytes,
-              fit: _fit(wallpaper.fit), gaplessPlayback: true);
+          ? const StudioImagePlaceholder()
+          : Image.memory(
+              bytes,
+              fit: _fit(wallpaper.fit),
+              gaplessPlayback: true,
+              errorBuilder: (context, error, stackTrace) =>
+                  const StudioImagePlaceholder(),
+            );
     } else {
       base =
           ColoredBox(color: _color(wallpaper.color) ?? const Color(0xFF000000));
@@ -269,12 +322,22 @@ class ThemeStudioPreview extends ConsumerWidget {
             children: [
               SelectableRegion(
                 componentId: ThemeComponentIds.sidebarContainer,
-                child: ResolvedSurface.glassSurface(
-                  surface: navSurface ??
-                      const ThemeSurface(style: SurfaceStyle.solid),
-                  fallbackColor: fallbackSurface,
-                  child: SizedBox(
-                      width: 200, child: SidebarNav(currentRoute: '/home')),
+                child: AbsorbPointer(
+                  // Real shell widgets are visual specimens only. Their
+                  // navigation, logout and notification callbacks must never
+                  // run while selecting a Studio component.
+                  child: ResolvedSurface.glassSurface(
+                    surface: navSurface ??
+                        const ThemeSurface(style: SurfaceStyle.solid),
+                    fallbackColor: fallbackSurface,
+                    child: const SizedBox(
+                      width: 200,
+                      child: SidebarNav(
+                        currentRoute: '/home',
+                        previewMode: true,
+                      ),
+                    ),
+                  ),
                 ),
               ),
               Expanded(
@@ -282,13 +345,18 @@ class ThemeStudioPreview extends ConsumerWidget {
                   children: [
                     SelectableRegion(
                       componentId: ThemeComponentIds.topTabsContainer,
-                      child: ResolvedSurface.glassSurface(
-                        surface: topSurface ??
-                            const ThemeSurface(style: SurfaceStyle.solid),
-                        fallbackColor: fallbackSurface,
-                        child: SizedBox(
-                          height: ClassicTopTabs.height,
-                          child: ClassicTopTabs(currentRoute: '/home'),
+                      child: AbsorbPointer(
+                        child: ResolvedSurface.glassSurface(
+                          surface: topSurface ??
+                              const ThemeSurface(style: SurfaceStyle.solid),
+                          fallbackColor: fallbackSurface,
+                          child: const SizedBox(
+                            height: ClassicTopTabs.height,
+                            child: ClassicTopTabs(
+                              currentRoute: '/home',
+                              previewMode: true,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -357,76 +425,10 @@ TextStyle _applySpec(
   TextStyleSpec? spec, {
   required Color fallbackColor,
   String? fontAlias,
-}) {
-  if (spec == null) return base;
-  if (fontAlias != null) {
-    base = base.copyWith(fontFamily: fontAlias);
-  }
-  Color color = base.color ?? fallbackColor;
-  if (spec.color != null) {
-    final match =
-        RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(spec.color!.trim());
-    if (match != null) {
-      color = Color(0xff000000 | int.parse(match.group(1)!, radix: 16));
-    }
-  }
-  if (spec.opacity != null) {
-    color = color.withValues(alpha: spec.opacity!.clamp(0.0, 1.0));
-  }
-  var style = base.copyWith(
-    color: color,
-    fontSize: spec.size,
-    fontWeight: spec.weight == null
-        ? null
-        : FontWeight.values[(spec.weight! ~/ 100) - 1],
-    letterSpacing: spec.letterSpacing,
-    height: spec.height,
-  );
-  final outline = spec.outline;
-  if (outline != null && outline.enabled) {
-    final outlineColor =
-        RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(outline.color.trim());
-    if (outlineColor != null) {
-      final oc =
-          Color(0xff000000 | int.parse(outlineColor.group(1)!, radix: 16))
-              .withValues(alpha: outline.opacity.clamp(0.0, 1.0));
-      style = style.copyWith(
-        foreground: Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = outline.width
-          ..color = oc,
-      );
-    }
-  }
-  final shadow = spec.shadow;
-  if (shadow != null) {
-    final shadowColor =
-        RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(shadow.color.trim());
-    if (shadowColor != null) {
-      style = style.copyWith(shadows: [
-        Shadow(
-          color: Color(0xff000000 | int.parse(shadowColor.group(1)!, radix: 16))
-              .withValues(alpha: shadow.opacity.clamp(0.0, 1.0)),
-          offset: Offset(shadow.offsetX, shadow.offsetY),
-          blurRadius: shadow.blur,
-        ),
-      ]);
-    }
-  }
-  final glow = spec.glow;
-  if (glow != null) {
-    final glowColor =
-        RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(glow.color.trim());
-    if (glowColor != null) {
-      style = style.copyWith(shadows: [
-        ...(style.shadows ?? const <Shadow>[]),
-        Shadow(
-          color: Color(0xff000000 | int.parse(glowColor.group(1)!, radix: 16))
-              .withValues(alpha: glow.opacity.clamp(0.0, 1.0)),
-          blurRadius: glow.radius,
-        ),
-      ]);
-    }
-  }
-  return style;
-}
+}) =>
+    resolveThemeTextStyle(
+      base,
+      spec,
+      fallbackColor: fallbackColor,
+      fontAlias: fontAlias,
+    );

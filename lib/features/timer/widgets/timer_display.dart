@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/theme_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/resolved_text_style.dart';
+import '../../../core/theme/theme_spec.dart';
 
 class TimerDisplay extends StatelessWidget {
   final int elapsedMs;
   final double fontSize;
   final String? fontFamily;
+  final TextStyleSpec? spec;
+  final String? specFontFamily;
 
   const TimerDisplay({
     super.key,
     required this.elapsedMs,
     this.fontSize = 56,
     this.fontFamily,
+    this.spec,
+    this.specFontFamily,
   });
 
   String _formatDuration(int ms) {
@@ -33,15 +39,21 @@ class TimerDisplay extends StatelessWidget {
 
     // Tabular figures keepeach digit the same width, so the clock does not
     // jitter or shift the block while the seconds change.
+    final base = TextStyle(
+      fontFamily: fontFamily ?? AppTextStyles.fontTimer,
+      fontSize: fontSize,
+      fontWeight: FontWeight.w700,
+      color: context.palette.textPrimary,
+      letterSpacing: 3.0,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     return Text(
       timeStr,
-      style: TextStyle(
-        fontFamily: fontFamily ?? AppTextStyles.fontTimer,
-        fontSize: fontSize,
-        fontWeight: FontWeight.w700,
-        color: context.palette.textPrimary,
-        letterSpacing: 3.0,
-        fontFeatures: const [FontFeature.tabularFigures()],
+      style: resolveThemeTextStyle(
+        base,
+        spec,
+        fallbackColor: context.palette.textPrimary,
+        fontAlias: specFontFamily,
       ),
     );
   }

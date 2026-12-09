@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/custom_theme.dart';
+import '../../core/theme/resolved_wallpaper.dart';
 import '../../core/theme/theme_spec.dart';
 import '../../core/theme/custom_theme_providers.dart';
 import '../../features/settings/theme_notifier.dart';
@@ -63,6 +65,20 @@ final topBarSurfaceProvider = Provider<ThemeSurface?>((ref) {
   return spec?.surfaces[ThemeSurfaceIds.topBar];
 });
 
+final activeWallpaperFileProvider = FutureProvider.family<File?, String>(
+  (ref, screenId) async {
+    final spec = await ref.watch(activeSpecProvider.future);
+    if (spec == null || spec.sourceSchemaVersion != themeSpecSchemaVersion) {
+      return null;
+    }
+    final wallpaper = spec.wallpaper.forScreen(screenId);
+    if (wallpaper.kind == 'color') return null;
+    return ref
+        .watch(customThemeStoreProvider)
+        .specAssetFile(spec.id, wallpaper.assetId);
+  },
+);
+
 /// Pinta a imagem de fundo do tema customizado ATRAS de todo o conteudo
 /// (inclusive sidebar/top tabs), com scrim fixo de
 /// [kCustomThemeBackgroundScrimOpacity].
@@ -89,6 +105,32 @@ class GlobalThemeBackground extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final spec = ref.watch(activeSpecProvider).valueOrNull;
+    if (spec != null && spec.sourceSchemaVersion == themeSpecSchemaVersion) {
+      final location = GoRouter.maybeOf(context)
+              ?.routeInformationProvider
+              .value
+              .uri
+              .toString() ??
+          '/home';
+      final screenId = themeScreenIdForRoute(location);
+      final wallpaper = spec.wallpaper.forScreen(screenId);
+      final file = ref.watch(activeWallpaperFileProvider(screenId)).valueOrNull;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ResolvedWallpaper(
+            wallpaper: wallpaper,
+            fallbackColor: ref.watch(themeNotifierProvider).background,
+            imageFile: wallpaper.kind == 'image' ? file : null,
+            videoFile: wallpaper.kind == 'video' ? file : null,
+            videoBackendFactory: videoBackendFactory,
+          ),
+          child,
+        ],
+      );
+    }
+
     final videoFile = ref.watch(customThemeBackgroundVideoProvider).valueOrNull;
     if (videoFile != null) {
       final fallbackColor = ref.watch(themeNotifierProvider).background;

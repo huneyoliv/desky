@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import 'custom_theme.dart';
+import 'theme_signing.dart';
 import 'theme_spec.dart';
 import 'dky_codec.dart';
 
@@ -23,10 +24,18 @@ class CustomThemeImportResult {
 
 /// Stores complete themes in Application Support without changing preferences.
 class CustomThemeStore {
-  CustomThemeStore({Future<Directory> Function()? rootDirectory})
-      : _rootDirectory = rootDirectory ?? _defaultRoot;
+  CustomThemeStore({
+    Future<Directory> Function()? rootDirectory,
+    ThemeSigningService? signingService,
+  })  : _rootDirectory = rootDirectory ?? _defaultRoot,
+        _signingService = signingService ?? ThemeSigningService();
+
+  static const int maxThemeCount = 50;
+  static const int maxLibraryBytes = 500 * 1024 * 1024;
 
   final Future<Directory> Function() _rootDirectory;
+  final ThemeSigningService _signingService;
+  Future<void> _mutationTail = Future<void>.value();
 
   static Future<Directory> _defaultRoot() async {
     final support = await getApplicationSupportDirectory();
@@ -39,101 +48,212 @@ class CustomThemeStore {
     return root;
   }
 
+  /// Serializes installs so concurrent editor saves cannot overwrite each
+  /// other's staging directories or bypass library quotas.
+  Future<T> _synchronized<T>(Future<T> Function() operation) {
+    final result = _mutationTail.then((_) => operation());
+    _mutationTail = result.then<void>(
+      (_) {},
+      onError: (_, __) {},
+    );
+    return result;
+  }
+
+  /// Imports only a signed package whose payload and signer are accepted.
   Future<CustomThemeImportResult> importDky(String sourcePath) async {
     final source = File(sourcePath);
-    final bytes = await source.readAsBytes();
-    final theme = DkyCodec.decode(bytes);
-    return installTheme(theme);
-  }
-
-  Future<CustomThemeImportResult> installTheme(CustomTheme theme) async {
-    final root = await _root();
-    final existing = await load(theme.id);
-    if (existing != null && existing.contentHash == theme.contentHash) {
-      return CustomThemeImportResult(theme: existing, deduplicated: true);
+    if (await source.length() > DkyCodec.maxPackageBytes) {
+      throw const CustomThemeValidationException('Theme package is too large.');
     }
-    final installed =
-        existing == null ? theme : theme.withId(const Uuid().v4());
-    final destination = Directory(p.join(root.path, installed.id));
-    if (await destination.exists()) {
-      final other = await load(installed.id);
-      if (other != null && other.contentHash == installed.contentHash) {
-        return CustomThemeImportResult(theme: other, deduplicated: true);
-      }
-      return installTheme(installed.withId(const Uuid().v4()));
-    }
-    final themes = await listThemes();
-    if (themes.length >= 50) {
-      throw const CustomThemeValidationException('Theme library is full.');
-    }
-    final themeBytes = installed.assets.values.fold<int>(
-      0,
-      (total, asset) => total + asset.size,
+    final package = await DkyCodec.decodeSignedSpec(
+      await source.readAsBytes(),
+      signingService: _signingService,
     );
-    if (await _libraryBytes(root) + themeBytes > 500 * 1024 * 1024) {
-      throw const CustomThemeValidationException(
-          'Theme library size quota exceeded.');
-    }
-    final stagingRoot = Directory(p.join(root.path, '.staging'));
-    final staging = Directory(p.join(stagingRoot.path, const Uuid().v4()));
-    try {
-      await staging.create(recursive: true);
-      await _writeTheme(staging, installed);
-      await staging.rename(destination.path);
-    } catch (_) {
-      await _deleteStaging(stagingRoot, staging);
-      rethrow;
-    }
-    return CustomThemeImportResult(theme: installed, deduplicated: false);
+    return _synchronized(() async {
+      final root = await _root();
+      final incomingHash = _specContentHash(
+        package.spec,
+        package.assets,
+        package.previewPng,
+      );
+
+      await for (final entity in root.list(followLinks: false)) {
+        if (entity is! Directory) continue;
+        final id = p.basename(entity.path);
+        if (!isCustomThemeUuid(id)) continue;
+        try {
+          final existingSpec = await loadSpec(id);
+          if (existingSpec == null) continue;
+          final existingAssets = await loadSpecResources(id);
+          final existingPreview = await loadSpecPreview(id);
+          if (_specContentHash(existingSpec, existingAssets, existingPreview) ==
+              incomingHash) {
+            final existing = await load(id);
+            if (existing != null) {
+              return CustomThemeImportResult(
+                theme: existing,
+                deduplicated: true,
+              );
+            }
+          }
+        } on CustomThemeValidationException {
+          // A corrupt unrelated entry must not turn into a deduplication hit.
+        }
+      }
+
+      var installed = package.spec;
+      while (await Directory(p.join(root.path, installed.id)).exists()) {
+        installed = _specWithId(installed, const Uuid().v4());
+      }
+      await _checkLibraryQuota(
+        root,
+        incomingBytes: _specStorageBytes(installed, package.assets) +
+            (package.previewPng?.length ?? 0),
+      );
+      final stagingRoot = Directory(
+        p.join(root.parent.path, 'themes-staging'),
+      );
+      await stagingRoot.create(recursive: true);
+      final staging = await stagingRoot.createTemp('signed-spec-');
+      try {
+        await _writeSpec(
+          staging,
+          installed,
+          package.assets,
+          previewPng: package.previewPng,
+        );
+        final destination = Directory(p.join(root.path, installed.id));
+        await staging.rename(destination.path);
+      } catch (_) {
+        await _deleteStaging(stagingRoot, staging);
+        rethrow;
+      }
+      final theme = await load(installed.id);
+      if (theme == null) {
+        throw StateError('Imported theme could not be loaded.');
+      }
+      return CustomThemeImportResult(theme: theme, deduplicated: false);
+    });
   }
 
-  /// Installs a Theme Studio spec (schema v2) with its assets atomically.
+  Future<Map<String, List<int>>> loadSpecResources(String id) async {
+    if (!isCustomThemeUuid(id)) return const <String, List<int>>{};
+    final root = await _root();
+    final directory = Directory(p.join(root.path, id));
+    final result = <String, List<int>>{};
+    await for (final entity
+        in directory.list(recursive: true, followLinks: false)) {
+      if (entity is! File) continue;
+      final relative =
+          p.relative(entity.path, from: directory.path).replaceAll('\\', '/');
+      if (relative == DkyCodec.manifestPath ||
+          relative == 'theme.json' ||
+          relative == 'preview.png') {
+        continue;
+      }
+      result[_safeRelative(relative)] = await entity.readAsBytes();
+    }
+    return Map<String, List<int>>.unmodifiable(result);
+  }
+
+  Future<List<int>?> loadSpecPreview(String id) async {
+    if (!isCustomThemeUuid(id)) return null;
+    final root = await _root();
+    final file = File(p.join(root.path, id, 'preview.png'));
+    if (!await file.exists() || FileSystemEntity.isLinkSync(file.path)) {
+      return null;
+    }
+    return file.readAsBytes();
+  }
+
+  Future<CustomThemeImportResult> installTheme(CustomTheme theme) {
+    return _synchronized(() async {
+      // Editor-created themes must pass the same strict validation as imports.
+      final validated = DkyCodec.decode(DkyCodec.encode(theme));
+      final root = await _root();
+      var installed = validated;
+
+      // Imports never overwrite a different theme. Keep allocating a fresh id
+      // until an unused, non-link directory is available.
+      while (true) {
+        final destination = Directory(p.join(root.path, installed.id));
+        final type = FileSystemEntity.typeSync(
+          destination.path,
+          followLinks: false,
+        );
+        if (type == FileSystemEntityType.notFound) break;
+        if (type == FileSystemEntityType.directory) {
+          final other = await load(installed.id);
+          if (other != null && other.contentHash == installed.contentHash) {
+            return CustomThemeImportResult(theme: other, deduplicated: true);
+          }
+        }
+        installed = installed.withId(const Uuid().v4());
+      }
+
+      await _checkLibraryQuota(
+        root,
+        incomingBytes: _themeStorageBytes(installed),
+      );
+      final stagingRoot = Directory(
+        p.join(root.parent.path, 'themes-staging'),
+      );
+      await stagingRoot.create(recursive: true);
+      final staging = await stagingRoot.createTemp('theme-');
+      try {
+        await _writeTheme(staging, installed);
+        final destination = Directory(p.join(root.path, installed.id));
+        await staging.rename(destination.path);
+      } catch (_) {
+        await _deleteStaging(stagingRoot, staging);
+        rethrow;
+      }
+      return CustomThemeImportResult(theme: installed, deduplicated: false);
+    });
+  }
+
+  /// Installs or replaces a Theme Studio spec (schema v2) atomically.
+  ///
+  /// Validation and quota checks finish before the current installation is
+  /// touched. Replacement uses a same-volume staging directory and restores
+  /// the previous directory if the new one cannot be committed.
   Future<void> installSpec(
     ThemeSpec spec, {
     Map<String, List<int>> assets = const {},
-  }) async {
-    final root = await _root();
-    if (!isCustomThemeUuid(spec.id)) {
-      throw const CustomThemeValidationException(
-        'Spec id must be a UUID.',
-      );
-    }
-    final stagingRoot = Directory(p.join(root.parent.path, 'themes-staging'));
-    await stagingRoot.create(recursive: true);
-    final staging = stagingRoot.createTempSync('spec-');
-    try {
-      final manifest = File(p.join(staging.path, DkyCodec.manifestPath));
-      await manifest.writeAsString(
-        jsonEncode(<String, Object?>{
-          'format': themeSpecFormat,
-          'schemaVersion': themeSpecSchemaVersion,
-          'id': spec.id,
-          'name': spec.name,
-          'author': spec.author,
-          'description': spec.description,
-          'version': spec.version,
-        }),
-        flush: true,
-      );
-      await File(p.join(staging.path, 'theme.json')).writeAsString(
-        jsonEncode(spec.toManifest()),
-        flush: true,
-      );
-      for (final entry in assets.entries) {
-        final relative = _safeRelative(entry.key);
-        final file = File(p.join(staging.path, relative));
-        if (!p.isWithin(staging.path, file.path)) {
-          throw CustomThemeValidationException('Unsafe asset path: $relative');
-        }
-        await file.parent.create(recursive: true);
-        await file.writeAsBytes(entry.value, flush: true);
+  }) {
+    return _synchronized(() async {
+      if (!isCustomThemeUuid(spec.id)) {
+        throw const CustomThemeValidationException(
+          'Spec id must be a UUID.',
+        );
       }
-      final destination = Directory(p.join(root.path, spec.id));
-      await staging.rename(destination.path);
-    } catch (_) {
-      await _deleteStaging(stagingRoot, staging);
-      rethrow;
-    }
+      final root = await _root();
+      final ownedAssets = _ownedAssets(assets);
+      // encodeSpec performs the common package, manifest, reference, magic and
+      // size validation. Decode once more to persist the normalized spec (not
+      // unsanitized values supplied directly by the editor).
+      final package = DkyCodec.encodeSpec(spec: spec, assets: ownedAssets);
+      final normalized = DkyCodec.decodeSpec(package);
+      await _checkLibraryQuota(
+        root,
+        replacingId: normalized.id,
+        incomingBytes: _specStorageBytes(normalized, ownedAssets),
+      );
+
+      final stagingRoot = Directory(
+        p.join(root.parent.path, 'themes-staging'),
+      );
+      await stagingRoot.create(recursive: true);
+      final staging = await stagingRoot.createTemp('spec-');
+      try {
+        await _writeSpec(staging, normalized, ownedAssets);
+        final destination = Directory(p.join(root.path, normalized.id));
+        await _replaceDirectory(stagingRoot, staging, destination);
+      } catch (_) {
+        await _deleteStaging(stagingRoot, staging);
+        rethrow;
+      }
+    });
   }
 
   /// Loads the installed theme as a Theme Studio spec (schema v2). Legacy
@@ -218,6 +338,20 @@ class CustomThemeStore {
     return themes;
   }
 
+  Future<File?> specAssetFile(String themeId, String? assetPath) async {
+    if (!isCustomThemeUuid(themeId) || assetPath == null) return null;
+    final relative = _safeRelative(assetPath);
+    final root = await _root();
+    final directory = Directory(p.join(root.path, themeId));
+    final file = File(p.join(directory.path, relative));
+    if (!p.isWithin(directory.path, file.path) ||
+        !await file.exists() ||
+        FileSystemEntity.isLinkSync(file.path)) {
+      return null;
+    }
+    return file;
+  }
+
   Future<File?> assetFile(CustomTheme theme, String? assetPath) async {
     if (assetPath == null || !theme.assets.containsKey(assetPath)) return null;
     final root = await _root();
@@ -230,39 +364,42 @@ class CustomThemeStore {
     return file;
   }
 
-  /// Exports an installed spec (schema v2) as a portable .dky package.
+  /// Exports an installed spec as a signed portable v3 package.
   Future<void> exportSpec(String id, String destinationPath) async {
     final spec = await loadSpec(id);
     if (spec == null) {
       throw StateError('Theme is not installed: $id');
     }
-    final root = await _root();
-    final directory = Directory(p.join(root.path, id));
-    final assets = <String, List<int>>{};
-    await for (final entity
-        in directory.list(recursive: true, followLinks: false)) {
-      if (entity is! File) continue;
-      final relative =
-          p.relative(entity.path, from: directory.path).replaceAll('\\\\', '/');
-      if (relative == DkyCodec.manifestPath || relative == 'theme.json') {
-        continue;
-      }
-      assets[relative] = await entity.readAsBytes();
+    final bytes = await DkyCodec.encodeSignedSpec(
+      spec: spec,
+      assets: await loadSpecResources(id),
+      previewPng: await loadSpecPreview(id),
+      signingService: _signingService,
+    );
+    await _writeExport(destinationPath, bytes);
+  }
+
+  /// Exports the current editor draft without installing it first.
+  ///
+  /// This uses the same strict package validation and atomic destination write
+  /// as installed-spec exports. Library quotas do not apply to exports.
+  Future<void> exportSpecDraft(
+    ThemeSpec spec,
+    String destinationPath, {
+    Map<String, List<int>> assets = const {},
+    List<int>? previewPng,
+  }) async {
+    if (!isCustomThemeUuid(spec.id)) {
+      throw const CustomThemeValidationException('Spec id must be a UUID.');
     }
-    final bytes = DkyCodec.encodeSpec(spec: spec, assets: assets);
-    final destination = File(destinationPath);
-    if (await destination.exists()) {
-      throw StateError('Destination already exists: $destinationPath');
-    }
-    await destination.parent.create(recursive: true);
-    final temporary = File('$destinationPath.tmp-${const Uuid().v4()}');
-    try {
-      await temporary.writeAsBytes(bytes, flush: true);
-      await temporary.rename(destination.path);
-    } catch (_) {
-      if (await temporary.exists()) await temporary.delete();
-      rethrow;
-    }
+    final ownedAssets = _ownedAssets(assets);
+    final bytes = await DkyCodec.encodeSignedSpec(
+      spec: spec,
+      assets: ownedAssets,
+      previewPng: previewPng,
+      signingService: _signingService,
+    );
+    await _writeExport(destinationPath, bytes);
   }
 
   Future<CustomTheme> exportTheme(String id, String destinationPath) async {
@@ -270,6 +407,11 @@ class CustomThemeStore {
     if (theme == null) {
       throw StateError('Theme is not installed: $id');
     }
+    await exportSpec(id, destinationPath);
+    return theme;
+  }
+
+  Future<void> _writeExport(String destinationPath, List<int> bytes) async {
     final destination = File(destinationPath);
     if (await destination.exists()) {
       throw StateError('Destination already exists: $destinationPath');
@@ -277,14 +419,12 @@ class CustomThemeStore {
     await destination.parent.create(recursive: true);
     final temporary = File('$destinationPath.tmp-${const Uuid().v4()}');
     try {
-      final bytes = DkyCodec.encode(theme);
       await temporary.writeAsBytes(bytes, flush: true);
       await temporary.rename(destination.path);
     } catch (_) {
       if (await temporary.exists()) await temporary.delete();
       rethrow;
     }
-    return theme;
   }
 
   Future<void> _writeTheme(Directory directory, CustomTheme theme) async {
@@ -302,6 +442,170 @@ class CustomThemeStore {
       await file.parent.create(recursive: true);
       await file.writeAsBytes(asset.bytes, flush: true);
     }
+  }
+
+  Future<void> _writeSpec(
+    Directory directory,
+    ThemeSpec spec,
+    Map<String, List<int>> assets, {
+    List<int>? previewPng,
+  }) async {
+    final manifest = File(p.join(directory.path, DkyCodec.manifestPath));
+    await manifest.writeAsString(
+      jsonEncode(_specManifest(spec, assets)),
+      flush: true,
+    );
+    await File(p.join(directory.path, 'theme.json')).writeAsString(
+      jsonEncode(spec.toManifest()),
+      flush: true,
+    );
+    if (previewPng != null) {
+      await File(p.join(directory.path, 'preview.png')).writeAsBytes(
+        previewPng,
+        flush: true,
+      );
+    }
+    for (final entry in assets.entries) {
+      final relative = _safeRelative(entry.key);
+      final file = File(p.join(directory.path, relative));
+      if (!p.isWithin(directory.path, file.path)) {
+        throw CustomThemeValidationException('Unsafe asset path: $relative');
+      }
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(entry.value, flush: true);
+    }
+  }
+
+  Map<String, Object?> _specManifest(
+    ThemeSpec spec,
+    Map<String, List<int>> assets,
+  ) =>
+      <String, Object?>{
+        'format': themeSpecFormat,
+        'schemaVersion': themeSpecSchemaVersion,
+        'id': spec.id,
+        'name': spec.name,
+        'author': spec.author,
+        'description': spec.description,
+        'version': spec.version,
+        'assets': assets.entries
+            .map(
+              (entry) => <String, Object?>{
+                'path': entry.key,
+                'size': entry.value.length,
+                'sha256': cryptoSha256(entry.value),
+              },
+            )
+            .toList(growable: false),
+      };
+
+  ThemeSpec _specWithId(ThemeSpec spec, String id) => ThemeSpec(
+        id: id,
+        name: spec.name,
+        author: spec.author,
+        description: spec.description,
+        version: spec.version,
+        basePresetId: spec.basePresetId,
+        palette: spec.palette,
+        typography: spec.typography,
+        wallpaper: spec.wallpaper,
+        surfaces: spec.surfaces,
+        overrides: spec.overrides,
+        screenOverrides: spec.screenOverrides,
+        sourceSchemaVersion: spec.sourceSchemaVersion,
+      );
+
+  String _specContentHash(
+    ThemeSpec spec,
+    Map<String, List<int>> assets,
+    List<int>? previewPng,
+  ) {
+    final manifest = Map<String, Object?>.of(spec.toManifest())..['id'] = '';
+    final assetEntries = assets.entries.toList(growable: false)
+      ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
+    return cryptoSha256(
+      utf8.encode(
+        jsonEncode(<String, Object?>{
+          'theme': manifest,
+          'assets': <Map<String, Object?>>[
+            for (final entry in assetEntries)
+              <String, Object?>{
+                'path': entry.key.toLowerCase(),
+                'sha256': cryptoSha256(entry.value),
+              },
+          ],
+          'previewSha256': previewPng == null ? null : cryptoSha256(previewPng),
+        }),
+      ),
+    );
+  }
+
+  Map<String, List<int>> _ownedAssets(Map<String, List<int>> assets) {
+    final result = <String, List<int>>{};
+    for (final entry in assets.entries) {
+      final path = _safeRelative(entry.key);
+      result[path] = List<int>.unmodifiable(entry.value);
+    }
+    return result;
+  }
+
+  int _themeStorageBytes(CustomTheme theme) {
+    return utf8.encode(jsonEncode(theme.toManifest())).length +
+        theme.assets.values.fold<int>(
+          0,
+          (total, asset) => total + asset.size,
+        );
+  }
+
+  int _specStorageBytes(
+    ThemeSpec spec,
+    Map<String, List<int>> assets,
+  ) {
+    final manifestBytes = utf8.encode(jsonEncode(_specManifest(spec, assets)));
+    final themeBytes = utf8.encode(jsonEncode(spec.toManifest()));
+    return manifestBytes.length +
+        themeBytes.length +
+        assets.values.fold<int>(
+          0,
+          (total, bytes) => total + bytes.length,
+        );
+  }
+
+  Future<void> _checkLibraryQuota(
+    Directory root, {
+    String? replacingId,
+    required int incomingBytes,
+  }) async {
+    // The previous copy of an upserted theme is not counted against the new
+    // copy. Both install paths therefore enforce exactly the same limits.
+    final usage = await _libraryUsage(root, excludeId: replacingId);
+    if (usage.count + 1 > maxThemeCount) {
+      throw const CustomThemeValidationException('Theme library is full.');
+    }
+    if (usage.bytes + incomingBytes > maxLibraryBytes) {
+      throw const CustomThemeValidationException(
+        'Theme library size quota exceeded.',
+      );
+    }
+  }
+
+  Future<_LibraryUsage> _libraryUsage(
+    Directory root, {
+    String? excludeId,
+  }) async {
+    var count = 0;
+    var bytes = 0;
+    await for (final entity in root.list(followLinks: false)) {
+      if (entity is! Directory) continue;
+      final id = p.basename(entity.path);
+      if (!isCustomThemeUuid(id) || id == excludeId) continue;
+      count += 1;
+      await for (final child
+          in entity.list(recursive: true, followLinks: false)) {
+        if (child is File) bytes += await child.length();
+      }
+    }
+    return _LibraryUsage(count: count, bytes: bytes);
   }
 
   Future<Archive> _archiveFromDirectory(Directory directory) async {
@@ -325,23 +629,77 @@ class CustomThemeStore {
         value.contains('\u0000') ||
         value.startsWith('/') ||
         value.endsWith('/') ||
-        p.isAbsolute(value) ||
-        RegExp(r'^[a-zA-Z]:').hasMatch(value)) {
+        p.posix.isAbsolute(value) ||
+        RegExp(r'^[a-zA-Z]:').hasMatch(value) ||
+        RegExp(r'[:<>"|?*]').hasMatch(value) ||
+        RegExp(r'[\x00-\x1f]').hasMatch(value)) {
       throw CustomThemeValidationException('Unsafe asset path: $value');
     }
     final parts = value.split('/');
-    if (parts.any((part) => part.isEmpty || part == '.' || part == '..')) {
+    final windowsDevice = RegExp(
+      r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)',
+      caseSensitive: false,
+    );
+    if (parts.any(
+      (part) =>
+          part.isEmpty ||
+          part == '.' ||
+          part == '..' ||
+          part.endsWith(' ') ||
+          part.endsWith('.') ||
+          windowsDevice.hasMatch(part),
+    )) {
       throw CustomThemeValidationException('Unsafe asset path: $value');
     }
     return value;
   }
 
-  Future<int> _libraryBytes(Directory root) async {
-    var total = 0;
-    await for (final entity in root.list(recursive: true, followLinks: false)) {
-      if (entity is File) total += await entity.length();
+  Future<void> _replaceDirectory(
+    Directory stagingRoot,
+    Directory staging,
+    Directory destination,
+  ) async {
+    Directory? backup;
+    var committed = false;
+    try {
+      final type = FileSystemEntity.typeSync(
+        destination.path,
+        followLinks: false,
+      );
+      if (type != FileSystemEntityType.notFound &&
+          type != FileSystemEntityType.directory) {
+        throw CustomThemeValidationException(
+          'Installed theme path is not a directory: ${destination.path}',
+        );
+      }
+      if (type == FileSystemEntityType.directory) {
+        backup = Directory(
+          p.join(stagingRoot.path, 'backup-${const Uuid().v4()}'),
+        );
+        await destination.rename(backup.path);
+      }
+      try {
+        await staging.rename(destination.path);
+        committed = true;
+      } catch (_) {
+        if (backup != null &&
+            await backup.exists() &&
+            !await destination.exists()) {
+          await backup.rename(destination.path);
+        }
+        rethrow;
+      }
+    } finally {
+      await _deleteStaging(stagingRoot, staging);
+      if (committed && backup != null && await backup.exists()) {
+        try {
+          await backup.delete(recursive: true);
+        } on FileSystemException {
+          // The new version is already committed. A stale backup outside the
+          // library does not affect loads or quotas and can be removed later.
+        }
+      }
     }
-    return total;
   }
 
   Future<void> _deleteStaging(Directory root, Directory staging) async {
@@ -352,4 +710,11 @@ class CustomThemeStore {
     }
     await staging.delete(recursive: true);
   }
+}
+
+class _LibraryUsage {
+  const _LibraryUsage({required this.count, required this.bytes});
+
+  final int count;
+  final int bytes;
 }

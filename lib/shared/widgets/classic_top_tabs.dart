@@ -19,9 +19,16 @@ import 'sidebar_nav.dart';
 /// footer's notification bell and logout button. Adding a destination to the
 /// sidebar adds it here too.
 class ClassicTopTabs extends ConsumerWidget {
-  const ClassicTopTabs({super.key, required this.currentRoute});
+  const ClassicTopTabs({
+    super.key,
+    required this.currentRoute,
+    this.previewMode = false,
+  });
 
   final String currentRoute;
+
+  /// Renders demonstrative chrome without active-theme layers or actions.
+  final bool previewMode;
 
   static const double height = 50;
 
@@ -44,48 +51,55 @@ class ClassicTopTabs extends ConsumerWidget {
     // Tema custom com navigation.transparent deixa o fundo global aparecer;
     // presets e carregamento continuam com a cor solida atual.
     final navigationTransparent =
-        ref.watch(customNavigationTransparentProvider);
+        previewMode ? true : ref.watch(customNavigationTransparentProvider);
 
-    final topSurfaceSpec = ref.watch(topBarSurfaceProvider);
+    final topSurfaceSpec =
+        previewMode ? null : ref.watch(topBarSurfaceProvider);
     return _topTabsGlass(
       surface: topSurfaceSpec,
       fallbackColor: palette.surface,
-      child: Container(
-        height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: navigationTransparent ? Colors.transparent : palette.surface,
-          border: Border(bottom: BorderSide(color: palette.border)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              // Scrolls sideways when the window is too narrow for every tab.
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final item in SidebarNav.items)
-                      _TopTab(
-                        key: ValueKey('classic-top-tab-${item.route}'),
-                        item: item,
-                        label: t.tr(item.keyName, fallback: item.defaultTitle),
-                        selected: item.route == active,
-                        onTap: () => context.go(item.route),
-                      ),
-                  ],
+      child: AbsorbPointer(
+        absorbing: previewMode,
+        child: Container(
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: navigationTransparent || topSurfaceSpec != null
+                ? Colors.transparent
+                : palette.surface,
+            border: Border(bottom: BorderSide(color: palette.border)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                // Scrolls sideways when the window is too narrow for every tab.
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final item in SidebarNav.items)
+                        _TopTab(
+                          key: ValueKey('classic-top-tab-${item.route}'),
+                          item: item,
+                          label:
+                              t.tr(item.keyName, fallback: item.defaultTitle),
+                          selected: item.route == active,
+                          onTap: () => context.go(item.route),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 4),
-            const NotificationBell(),
-            IconButton(
-              icon: Icon(Icons.logout_rounded,
-                  color: palette.textMuted, size: 20),
-              tooltip: t.tr('logout', fallback: 'Sair'),
-              onPressed: () => ref.read(authStateProvider.notifier).logout(),
-            ),
-          ],
+              const SizedBox(width: 4),
+              const NotificationBell(),
+              IconButton(
+                icon: Icon(Icons.logout_rounded,
+                    color: palette.textMuted, size: 20),
+                tooltip: t.tr('logout', fallback: 'Sair'),
+                onPressed: () => ref.read(authStateProvider.notifier).logout(),
+              ),
+            ],
+          ),
         ),
       ),
     );

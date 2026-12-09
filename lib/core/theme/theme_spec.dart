@@ -1,6 +1,27 @@
 const String themeSpecFormat = 'desky.theme';
 const int themeSpecSchemaVersion = 2;
 
+const Set<String> themeSpecPaletteColorKeys = <String>{
+  'background',
+  'surface',
+  'surfaceLight',
+  'card',
+  'border',
+  'primary',
+  'primaryDark',
+  'primaryLight',
+  'accent',
+  'accentDark',
+  'outline',
+  'textPrimary',
+  'textSecondary',
+  'textMuted',
+  'heatmapL1',
+  'heatmapL2',
+  'heatmapL3',
+  'heatmapL4',
+};
+
 class ThemeSpecValidationException implements Exception {
   const ThemeSpecValidationException(this.message);
   final String message;
@@ -82,7 +103,11 @@ double _specFinite(Object? value, String field) {
   if (value is! num) {
     throw ThemeSpecValidationException('$field must be a number.');
   }
-  return value.toDouble();
+  final result = value.toDouble();
+  if (!result.isFinite) {
+    throw ThemeSpecValidationException('$field must be finite.');
+  }
+  return result;
 }
 
 double _specUnit(Object? value, String field) {
@@ -116,6 +141,33 @@ String _specColor(Object? value, String field) {
     throw ThemeSpecValidationException('Invalid color for $field: $color');
   }
   return color.toUpperCase();
+}
+
+List<String> _specGradient(Object? value, String field) {
+  final colors = _specList(value, field)
+      .map((color) => _specColor(color, '$field.color'))
+      .toList(growable: false);
+  if (colors.length < 2) {
+    throw ThemeSpecValidationException(
+        '$field must contain at least two colors.');
+  }
+  return colors;
+}
+
+String _specBrightness(Object? value) {
+  final brightness = _specText(value, 'palette.brightness');
+  if (brightness != 'light' && brightness != 'dark') {
+    throw const ThemeSpecValidationException(
+        'palette.brightness must be light or dark.');
+  }
+  return brightness;
+}
+
+String _derivedBrightness(String background) {
+  final rgb = int.parse(background.substring(1), radix: 16);
+  final luminance =
+      0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 0xff) + 0.114 * (rgb & 0xff);
+  return luminance > 160 ? 'light' : 'dark';
 }
 
 String _specId(Object? value, String field) {
@@ -377,6 +429,13 @@ class ThemeSurface {
     if (style == null) {
       throw ThemeSpecValidationException('Unknown surface style: $styleName');
     }
+    final gradient = map['gradient'] == null
+        ? null
+        : _specGradient(map['gradient'], 'surface.gradient');
+    if (style == SurfaceStyle.gradient && gradient == null) {
+      throw const ThemeSpecValidationException(
+          'Gradient surfaces must define a gradient.');
+    }
     return ThemeSurface(
       style: style,
       fillColor: map['fillColor'] == null
@@ -547,7 +606,9 @@ class ThemeSpec {
       required this.wallpaper,
       required this.surfaces,
       required this.overrides,
-      required this.screenOverrides});
+      required this.screenOverrides,
+      this.paletteBrightness,
+      this.sourceSchemaVersion = themeSpecSchemaVersion});
   final String id;
   final String name;
   final String author;
@@ -555,6 +616,9 @@ class ThemeSpec {
   final int version;
   final String basePresetId;
   final Map<String, String> palette;
+  final String? paletteBrightness;
+  String get effectivePaletteBrightness =>
+      paletteBrightness ?? _derivedBrightness(palette['background']!);
   final Map<TypographyRole, TextStyleSpec> typography;
   final ThemeWallpaper wallpaper;
   final Map<String, ThemeSurface> surfaces;
@@ -564,6 +628,9 @@ class ThemeSpec {
 
   /// Per-screen overrides: screenId -> componentId -> property -> value.
   final Map<String, Map<String, Map<String, Object>>> screenOverrides;
+
+  /// Runtime provenance used to preserve v1 behavior; never serialized.
+  final int sourceSchemaVersion;
 
   /// Effective value for a component property, honoring global -> screen inheritance. Returns null when nothing overrides it.
   Object? overrideFor(
@@ -596,7 +663,9 @@ class ThemeSpec {
         wallpaper: wallpaper,
         surfaces: surfaces ?? this.surfaces,
         overrides: overrides ?? this.overrides,
-        screenOverrides: screenOverrides ?? this.screenOverrides);
+        screenOverrides: screenOverrides ?? this.screenOverrides,
+        paletteBrightness: paletteBrightness,
+        sourceSchemaVersion: sourceSchemaVersion);
   }
 
   Map<String, Object?> toManifest() => <String, Object?>{
@@ -608,7 +677,10 @@ class ThemeSpec {
         'description': description,
         'version': version,
         'basePresetId': basePresetId,
-        'palette': palette,
+        'palette': <String, Object?>{
+          ...palette,
+          'brightness': effectivePaletteBrightness,
+        },
         'typography': <String, Object?>{
           for (final role in TypographyRole.values)
             if (typography[role] != null)
@@ -629,9 +701,14 @@ class ThemeSpec {
       throw ThemeSpecValidationException(
           'Unsupported schema version: $schemaVersion');
     }
-    final palette = Map.fromEntries(_specMap(map['palette'], 'palette').entries
+    final paletteMap = _specMap(map['palette'], 'palette');
+    final paletteBrightness = paletteMap['brightness'] == null
+        ? null
+        : _specBrightness(paletteMap['brightness']);
+    final palette = Map.fromEntries(paletteMap.entries
         .where((entry) => entry.key != 'brightness')
-        .map((entry) => MapEntry(entry.key, _specColor(entry.value, entry.key))));
+        .map((entry) =>
+            MapEntry(entry.key, _specColor(entry.value, entry.key))));
     final typography = <TypographyRole, TextStyleSpec>{};
     final typographyMap = map['typography'] == null
         ? const <String, dynamic>{}
@@ -648,11 +725,15 @@ class ThemeSpec {
       name: _sanitizeSpecText(_specText(map['name'], 'name'), 'name', 80),
       author:
           _sanitizeSpecText(_specText(map['author'], 'author'), 'author', 80),
-      description: map['description'] is String && (map['description'] as String).trim().isNotEmpty ? _sanitizeSpecText(map['description'] as String, 'description', 400) : '',
+      description: map['description'] is String &&
+              (map['description'] as String).trim().isNotEmpty
+          ? _sanitizeSpecText(map['description'] as String, 'description', 400)
+          : '',
       version:
           map['version'] == null ? 1 : _specInteger(map['version'], 'version'),
       basePresetId: _specText(map['basePresetId'], 'basePresetId'),
       palette: palette,
+      paletteBrightness: paletteBrightness,
       typography: typography,
       wallpaper: ThemeWallpaper.fromManifest(map['wallpaper']),
       surfaces: surfaces,

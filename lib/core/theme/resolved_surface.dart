@@ -99,7 +99,20 @@ class ResolvedSurface {
     final radius = surface.radius == null
         ? BorderRadius.zero
         : BorderRadius.circular(surface.radius!);
-    Widget content = DecoratedBox(decoration: boxDecoration, child: child);
+    final tint = surface.tintColor == null
+        ? null
+        : _parseColor(surface.tintColor!)?.withValues(
+            alpha: (surface.tintOpacity ?? 0).clamp(0.0, 1.0),
+          );
+    Widget content = DecoratedBox(
+      decoration: boxDecoration,
+      child: tint == null
+          ? child
+          : DecoratedBox(
+              decoration: BoxDecoration(color: tint, borderRadius: radius),
+              child: child,
+            ),
+    );
     if (wantsBlur(surface) && (surface.blurSigma ?? 0) > 0) {
       content = ClipRRect(
         borderRadius: radius,

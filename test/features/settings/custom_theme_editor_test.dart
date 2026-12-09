@@ -5,6 +5,7 @@ import 'package:desky/core/theme/custom_theme_providers.dart';
 import 'package:desky/core/theme/custom_theme_store.dart';
 import 'package:desky/core/theme/dky_codec.dart';
 import 'package:desky/core/theme/theme_palette.dart';
+import 'package:desky/core/theme/theme_signing.dart';
 import 'package:desky/data/repositories/settings_repository.dart';
 import 'package:desky/features/settings/settings_notifier.dart';
 import 'package:desky/features/settings/theme_notifier.dart';
@@ -176,11 +177,19 @@ void main() {
   group('import flow', () {
     late Directory temp;
     late CustomThemeStore store;
+    late ThemeSigningService signing;
     late SharedPreferences prefs;
 
     setUp(() async {
       temp = await Directory.systemTemp.createTemp('desky_theme_import_');
-      store = CustomThemeStore(rootDirectory: () async => temp);
+      signing = ThemeSigningService(
+        identityStorage: MemoryThemeIdentityStorage(),
+        trustedSignerStorage: MemoryThemeTrustedSignerStorage(),
+      );
+      store = CustomThemeStore(
+        rootDirectory: () async => temp,
+        signingService: signing,
+      );
       SharedPreferences.setMockInitialValues({});
       prefs = await SharedPreferences.getInstance();
     });
@@ -191,7 +200,14 @@ void main() {
 
     test('importing a package never changes the current selection', () async {
       final package = File('${temp.path}/tema.dky');
-      await package.writeAsBytes(DkyCodec.encode(_prebuilt()), flush: true);
+      await package.writeAsBytes(
+        await DkyCodec.encodeSignedSpec(
+          spec: DkyCodec.migrateCustomTheme(_prebuilt()),
+          assets: const <String, List<int>>{},
+          signingService: signing,
+        ),
+        flush: true,
+      );
 
       final result = await store.importDky(package.path);
 
@@ -205,7 +221,9 @@ void main() {
     });
   });
 
-  testWidgets('selection dialog lists installed custom themes', (tester) async {
+  testWidgets(
+      'installed custom themes stay hidden while the option is disabled',
+      (tester) async {
     // Real filesystem I/O must run outside the fake async zone.
     final temp = (await tester.runAsync(
       () => Directory.systemTemp.createTemp('desky_theme_dialog_'),
@@ -234,20 +252,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sistema', skipOffstage: false), findsNothing);
-    await tester.dragUntilVisible(
-      find.text('Meu tema'),
-      find.byType(ListView),
-      const Offset(0, -120),
-    );
-    expect(find.text('Meu tema'), findsOneWidget);
-    expect(find.text('por Autor'), findsOneWidget);
+    // The custom-theme option ships disabled: no header, no buttons and no
+    // tiles even when themes are installed.
+    expect(find.text('Temas customizados'), findsNothing);
+    expect(find.text('Criar'), findsNothing);
+    expect(find.text('Importar'), findsNothing);
+    expect(find.text('Meu tema'), findsNothing);
+    expect(find.text('por Autor'), findsNothing);
     // Selecting is covered by theme_notifier_custom_test: tapping here would
     // rebuild activeCustomThemeProvider with real store I/O inside the fake
     // async zone, which never completes.
   });
 
   testWidgets(
-      'custom section is always visible and tiles follow active palette',
+      'preset tiles follow the active palette while the option is disabled',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 2000);
     tester.view.devicePixelRatio = 1.0;
@@ -276,21 +294,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The create/import header must be visible even with an empty catalog.
-    await tester.dragUntilVisible(
-      find.text('Criar'),
-      find.byType(ListView),
-      const Offset(0, -120),
-    );
-    expect(find.text('Criar'), findsOneWidget);
-    expect(find.text('Importar'), findsOneWidget);
+    // The custom-theme option is disabled in this release: the create/import
+    // header is not offered, only the built-in presets.
+    expect(find.text('Criar'), findsNothing);
+    expect(find.text('Importar'), findsNothing);
+    expect(find.text('Temas customizados'), findsNothing);
 
     // Light preset tiles must use the ACTIVE palette chrome (dark surface),
     // not the preset's own light surface.
+    await tester.ensureVisible(find.text('Lilás Diurno', skipOffstage: false));
+    await tester.pumpAndSettle();
     final tileContainer = tester.widget<Container>(
       find
           .ancestor(
-            of: find.text('Lilás Diurno'),
+            of: find.text('Lilás Diurno', skipOffstage: false),
             matching: find.byType(Container),
           )
           .first,

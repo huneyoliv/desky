@@ -72,6 +72,50 @@ void main() {
     );
   });
 
+  testWidgets('video wallpaper uses a placeholder instead of decoding bytes',
+      (tester) async {
+    final base = _spec();
+    final spec = ThemeSpec(
+      id: base.id,
+      name: base.name,
+      author: base.author,
+      description: base.description,
+      version: base.version,
+      basePresetId: base.basePresetId,
+      palette: base.palette,
+      typography: base.typography,
+      wallpaper: const ThemeWallpaper(
+        kind: 'video',
+        assetId: 'assets/videos/background.mp4',
+      ),
+      surfaces: base.surfaces,
+      overrides: base.overrides,
+      screenOverrides: base.screenOverrides,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          themeStudioDraftProvider.overrideWith(
+            (ref) => ThemeStudioController(
+              initial: spec,
+              initialResources: const <String, List<int>>{
+                'assets/videos/background.mp4': <int>[1, 2, 3, 4],
+              },
+            ),
+          ),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: PreviewWallpaper(screenId: 'screen.timer')),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('studio-video-placeholder')), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   test('installSpec with resources writes assets readable by the v2-aware load',
       () async {
     final temp = await Directory.systemTemp.createTemp('studio_assets');

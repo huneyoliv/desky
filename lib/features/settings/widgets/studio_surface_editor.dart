@@ -20,30 +20,39 @@ class SurfaceEditor extends ConsumerWidget {
       shrinkWrap: true,
       children: [
         _styleDropdown(ref, surface),
-        _colorField(ref, 'Cor de fundo', surface.fillColor,
-            (hex) => _patch(ref, surface, fillColor: hex)),
+        StudioColorField(
+          label: 'Cor de fundo',
+          value: surface.fillColor,
+          onChanged: (hex) => _patch(ref, fillColor: hex),
+        ),
         _slider(ref, 'Opacidade do fundo', surface.fillOpacity ?? 1,
-            (v) => _patch(ref, surface, fillOpacity: v),
-            group: 'fillOpacity:$surfaceId'),
-        _slider(ref, 'Desfoque do fundo atras', surface.blurSigma ?? 0,
-            (v) => _patch(ref, surface, blurSigma: v),
-            max: 30, group: 'blur:$surfaceId'),
-        _colorField(ref, 'Tonalidade', surface.tintColor,
-            (hex) => _patch(ref, surface, tintColor: hex)),
+            (v) => _patch(ref, fillOpacity: v, group: 'fillOpacity'),
+            group: 'fillOpacity'),
+        _slider(ref, 'Desfoque do fundo atrás', surface.blurSigma ?? 0,
+            (v) => _patch(ref, blurSigma: v, group: 'blur'),
+            max: 30, group: 'blur'),
+        StudioColorField(
+          label: 'Tonalidade',
+          value: surface.tintColor,
+          onChanged: (hex) => _patch(ref, tintColor: hex),
+        ),
         _slider(ref, 'Intensidade da tonalidade', surface.tintOpacity ?? 0,
-            (v) => _patch(ref, surface, tintOpacity: v),
-            group: 'tint:$surfaceId'),
-        _colorField(ref, 'Cor da borda', surface.borderColor,
-            (hex) => _patch(ref, surface, borderColor: hex)),
+            (v) => _patch(ref, tintOpacity: v, group: 'tint'),
+            group: 'tint'),
+        StudioColorField(
+          label: 'Cor da borda',
+          value: surface.borderColor,
+          onChanged: (hex) => _patch(ref, borderColor: hex),
+        ),
         _slider(ref, 'Opacidade da borda', surface.borderOpacity ?? 0,
-            (v) => _patch(ref, surface, borderOpacity: v),
-            group: 'borderOpacity:$surfaceId'),
+            (v) => _patch(ref, borderOpacity: v, group: 'borderOpacity'),
+            group: 'borderOpacity'),
         _slider(ref, 'Espessura da borda', surface.borderWidth ?? 0,
-            (v) => _patch(ref, surface, borderWidth: v),
-            max: 8, group: 'borderWidth:$surfaceId'),
+            (v) => _patch(ref, borderWidth: v, group: 'borderWidth'),
+            max: 8, group: 'borderWidth'),
         _slider(ref, 'Arredondamento', surface.radius ?? 0,
-            (v) => _patch(ref, surface, radius: v),
-            max: 40, group: 'radius:$surfaceId'),
+            (v) => _patch(ref, radius: v, group: 'radius'),
+            max: 40, group: 'radius'),
       ],
     );
   }
@@ -51,19 +60,17 @@ class SurfaceEditor extends ConsumerWidget {
   Widget _styleDropdown(WidgetRef ref, ThemeSurface surface) {
     return DropdownButtonFormField<SurfaceStyle>(
       initialValue: surface.style,
-      decoration: const InputDecoration(labelText: 'Estilo da superficie'),
+      decoration: const InputDecoration(labelText: 'Estilo da superfície'),
       items: [
         for (final style in SurfaceStyle.values)
           DropdownMenuItem(value: style, child: Text(_styleLabel(style))),
       ],
-      onChanged: (style) =>
-          style == null ? null : _patch(ref, surface, style: style),
+      onChanged: (style) => style == null ? null : _patch(ref, style: style),
     );
   }
 
   void _patch(
-    WidgetRef ref,
-    ThemeSurface surface, {
+    WidgetRef ref, {
     SurfaceStyle? style,
     String? fillColor,
     double? fillOpacity,
@@ -74,29 +81,33 @@ class SurfaceEditor extends ConsumerWidget {
     double? borderOpacity,
     double? borderWidth,
     double? radius,
+    String? group,
   }) {
-    final next = ThemeSurface(
-      style: style ?? surface.style,
-      fillColor: fillColor ?? surface.fillColor,
-      fillOpacity: fillOpacity ?? surface.fillOpacity,
-      blurSigma: blurSigma ?? surface.blurSigma,
-      tintColor: tintColor ?? surface.tintColor,
-      tintOpacity: tintOpacity ?? surface.tintOpacity,
-      borderColor: borderColor ?? surface.borderColor,
-      borderOpacity: borderOpacity ?? surface.borderOpacity,
-      borderWidth: borderWidth ?? surface.borderWidth,
-      radius: radius ?? surface.radius,
-      shadowColor: surface.shadowColor,
-      shadowOpacity: surface.shadowOpacity,
-      shadowBlur: surface.shadowBlur,
-      gradient: surface.gradient,
-    );
     ref.read(themeStudioDraftProvider.notifier).mutate(
       (spec) {
+        final current = spec.surfaces[surfaceId] ??
+            const ThemeSurface(style: SurfaceStyle.solid);
+        final next = ThemeSurface(
+          style: style ?? current.style,
+          fillColor: fillColor ?? current.fillColor,
+          fillOpacity: fillOpacity ?? current.fillOpacity,
+          blurSigma: blurSigma ?? current.blurSigma,
+          tintColor: tintColor ?? current.tintColor,
+          tintOpacity: tintOpacity ?? current.tintOpacity,
+          borderColor: borderColor ?? current.borderColor,
+          borderOpacity: borderOpacity ?? current.borderOpacity,
+          borderWidth: borderWidth ?? current.borderWidth,
+          radius: radius ?? current.radius,
+          shadowColor: current.shadowColor,
+          shadowOpacity: current.shadowOpacity,
+          shadowBlur: current.shadowBlur,
+          gradient: current.gradient,
+        );
         final surfaces = Map.of(spec.surfaces);
         surfaces[surfaceId] = next;
         return spec.copyWith(surfaces: surfaces);
       },
+      group: group == null ? null : 'surface:$surfaceId:$group',
     );
   }
 }
@@ -109,25 +120,23 @@ Widget _slider(
   double max = 1,
   String? group,
 }) {
-  return _SliderRow(
+  return StudioSlider(
     label: label,
     value: value,
     max: max,
     group: group ?? label,
-    onCommit: (rowRef, v) {
-      onChanged(v);
-    },
+    onChanged: onChanged,
   );
 }
 
 String _styleLabel(SurfaceStyle style) {
   switch (style) {
     case SurfaceStyle.solid:
-      return 'Solida';
+      return 'Sólida';
     case SurfaceStyle.transparent:
       return 'Transparente';
     case SurfaceStyle.translucent:
-      return 'Translucida';
+      return 'Translúcida';
     case SurfaceStyle.frosted:
       return 'Vidro fosco';
     case SurfaceStyle.gradient:
@@ -137,66 +146,236 @@ String _styleLabel(SurfaceStyle style) {
   }
 }
 
-Widget _colorField(
-  WidgetRef ref,
-  String label,
-  String? value,
-  ValueChanged<String> onChanged,
-) {
-  final controller = TextEditingController(text: value ?? '');
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: TextField(
-      controller: controller,
-      decoration: InputDecoration(labelText: label, hintText: '#RRGGBB'),
-      onChanged: (text) {
-        final match = RegExp(r'^#?[0-9A-Fa-f]{6}$').firstMatch(text.trim());
-        if (match != null) {
-          final hex = text.trim();
-          final normalized =
-              (hex.startsWith('#') ? hex.substring(1) : hex).toUpperCase();
-          onChanged('#$normalized');
-        }
-      },
-    ),
-  );
+Color? studioColorFromHex(String? value) {
+  if (value == null) return null;
+  final match = RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(value.trim());
+  if (match == null) return null;
+  return Color(0xFF000000 | int.parse(match.group(1)!, radix: 16));
 }
 
-class _SliderRow extends StatefulWidget {
-  const _SliderRow({
+/// A dependency-free color field with validated hex input and a basic swatch
+/// picker. It is shared by surface, wallpaper and typography editors.
+class StudioColorField extends StatefulWidget {
+  const StudioColorField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final String label;
+  final String? value;
+  final ValueChanged<String> onChanged;
+  final bool enabled;
+
+  @override
+  State<StudioColorField> createState() => _StudioColorFieldState();
+}
+
+class _StudioColorFieldState extends State<StudioColorField> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.value ?? '');
+
+  @override
+  void didUpdateWidget(covariant StudioColorField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.value ?? '';
+    if (widget.value != oldWidget.value && _controller.text != next) {
+      _controller.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onTextChanged(String text) {
+    final match = RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(text.trim());
+    if (match == null) return;
+    widget.onChanged('#${match.group(1)!.toUpperCase()}');
+  }
+
+  Future<void> _pickColor() async {
+    const palette = <String>[
+      '#000000',
+      '#FFFFFF',
+      '#9E9E9E',
+      '#607D8B',
+      '#F44336',
+      '#E91E63',
+      '#9C27B0',
+      '#673AB7',
+      '#3F51B5',
+      '#2196F3',
+      '#03A9F4',
+      '#00BCD4',
+      '#009688',
+      '#4CAF50',
+      '#8BC34A',
+      '#CDDC39',
+      '#FFEB3B',
+      '#FFC107',
+      '#FF9800',
+      '#FF5722',
+      '#795548',
+      '#1A1A2E',
+      '#16213E',
+      '#0F3460',
+    ];
+    final colors = <String>[
+      if (widget.value != null &&
+          studioColorFromHex(widget.value) != null &&
+          !palette.contains(widget.value!.toUpperCase()))
+        widget.value!.toUpperCase(),
+      ...palette,
+    ];
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(widget.label),
+        content: SizedBox(
+          width: 280,
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final hex in colors)
+                Tooltip(
+                  message: hex,
+                  child: InkWell(
+                    key: ValueKey('studio-color-$hex'),
+                    onTap: () => Navigator.of(dialogContext).pop(hex),
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: studioColorFromHex(hex),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: widget.value?.toUpperCase() == hex
+                              ? Theme.of(dialogContext).colorScheme.primary
+                              : Theme.of(dialogContext).colorScheme.outline,
+                          width: widget.value?.toUpperCase() == hex ? 3 : 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected != null && mounted) widget.onChanged(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = studioColorFromHex(widget.value) ??
+        studioColorFromHex(_controller.text) ??
+        const Color(0xFF000000);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: TextField(
+        controller: _controller,
+        enabled: widget.enabled,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          hintText: '#RRGGBB',
+          suffixIcon: IconButton(
+            tooltip: 'Escolher cor',
+            onPressed: widget.enabled ? _pickColor : null,
+            icon: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
+            ),
+          ),
+        ),
+        onChanged: _onTextChanged,
+      ),
+    );
+  }
+}
+
+/// Live slider whose complete drag is represented by one undo entry.
+class StudioSlider extends ConsumerStatefulWidget {
+  const StudioSlider({
+    super.key,
     required this.label,
     required this.value,
     required this.max,
     required this.group,
-    required this.onCommit,
+    required this.onChanged,
+    this.min = 0,
+    this.enabled = true,
   });
+
   final String label;
   final double value;
+  final double min;
   final double max;
   final String group;
-  final void Function(WidgetRef ref, double value) onCommit;
+  final ValueChanged<double> onChanged;
+  final bool enabled;
+
   @override
-  State<_SliderRow> createState() => _SliderRowState();
+  ConsumerState<StudioSlider> createState() => _StudioSliderState();
 }
 
-class _SliderRowState extends State<_SliderRow> {
+class _StudioSliderState extends ConsumerState<StudioSlider> {
   double? _dragValue;
 
   @override
   Widget build(BuildContext context) {
-    final value = _dragValue ?? widget.value.clamp(0.0, widget.max);
+    final busy = ref.watch(
+      themeStudioDraftProvider.select((state) => state.busy),
+    );
+    final enabled = widget.enabled && !busy;
+    final value = (_dragValue ?? widget.value).clamp(widget.min, widget.max);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(widget.label, style: const TextStyle(fontSize: 12)),
         Slider(
           value: value,
+          min: widget.min,
           max: widget.max,
-          onChanged: (v) => setState(() => _dragValue = v),
-          onChangeEnd: (v) {
-            widget.onCommit(context as WidgetRef, v);
-            setState(() => _dragValue = null);
-          },
+          onChangeStart: enabled
+              ? (_) {
+                  ref
+                      .read(themeStudioDraftProvider.notifier)
+                      .beginGroup(widget.group);
+                  setState(() => _dragValue = widget.value);
+                }
+              : null,
+          onChanged: enabled
+              ? (next) {
+                  setState(() => _dragValue = next);
+                  // Commit on every movement: the preview is live, while the
+                  // controller coalesces this gesture into one history item.
+                  widget.onChanged(next);
+                }
+              : null,
+          onChangeEnd: enabled
+              ? (_) {
+                  ref.read(themeStudioDraftProvider.notifier).endGroup();
+                  setState(() => _dragValue = null);
+                }
+              : null,
         ),
       ],
     );

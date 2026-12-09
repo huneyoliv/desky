@@ -37,7 +37,11 @@ class SidebarNav extends ConsumerWidget {
   const SidebarNav({
     super.key,
     required this.currentRoute,
+    this.previewMode = false,
   });
+
+  /// Renders demonstrative chrome without active-theme layers or actions.
+  final bool previewMode;
 
   static const items = [
     SidebarNavItemData(
@@ -112,206 +116,213 @@ class SidebarNav extends ConsumerWidget {
     // Tema custom com navigation.transparent deixa o fundo global aparecer;
     // presets e carregamento continuam com a cor solida atual.
     final navigationTransparent =
-        ref.watch(customNavigationTransparentProvider);
+        previewMode ? true : ref.watch(customNavigationTransparentProvider);
     // Theme Studio: when the active spec defines a navigationBar surface,
     // render the sidebar as a glass surface (backdrop blur, fill, tint,
     // border) over the global wallpaper instead of a simple solid color.
-    final navSurfaceSpec = ref.watch(navigationBarSurfaceProvider);
+    final navSurfaceSpec =
+        previewMode ? null : ref.watch(navigationBarSurfaceProvider);
 
     return _sidebarGlass(
       navSurfaceSpec: navSurfaceSpec,
       fallbackColor: palette.surface,
-      child: Container(
-        width: 240,
-        color: navigationTransparent ? Colors.transparent : palette.surface,
-        child: Column(
-          children: [
-            // Header: User Profile Card
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: palette.border)),
-              ),
-              child: Row(
-                children: [
-                  StudiconAvatar(
-                    studiconId: isStudying ? (user?.studiconId ?? -1) : -1,
-                    isStudying: isStudying,
-                    pose: CdnResolver.resolvePose(
+      child: AbsorbPointer(
+        absorbing: previewMode,
+        child: Container(
+          width: 240,
+          color: navigationTransparent || navSurfaceSpec != null
+              ? Colors.transparent
+              : palette.surface,
+          child: Column(
+            children: [
+              // Header: User Profile Card
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: palette.border)),
+                ),
+                child: Row(
+                  children: [
+                    StudiconAvatar(
+                      studiconId: isStudying ? (user?.studiconId ?? -1) : -1,
                       isStudying: isStudying,
-                      isPaused: timerState.isPaused,
-                      studyMs: timerState.todayTotalMs,
-                      dailyGoalMs: timerState.dailyGoalMinutes * 60 * 1000,
+                      pose: CdnResolver.resolvePose(
+                        isStudying: isStudying,
+                        isPaused: timerState.isPaused,
+                        studyMs: timerState.todayTotalMs,
+                        dailyGoalMs: timerState.dailyGoalMinutes * 60 * 1000,
+                      ),
+                      size: 42,
                     ),
-                    size: 42,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.name ?? t.tr('student', fallback: 'Estudante'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppTextStyles.fontText,
-                            fontFamilyFallback: AppTextStyles.fontFallbacks,
-                            color: palette.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: isStudying
-                                    ? AppColors.success
-                                    : palette.textMuted.withAlpha(120),
-                                shape: BoxShape.circle,
-                              ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user?.name ??
+                                t.tr('student', fallback: 'Estudante'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: AppTextStyles.fontText,
+                              fontFamilyFallback: AppTextStyles.fontFallbacks,
+                              color: palette.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              isStudying
-                                  ? t.tr('studying', fallback: 'Estudando')
-                                  : t.tr('idle', fallback: 'Inativo'),
-                              style: TextStyle(
-                                color: isStudying
-                                    ? AppColors.success
-                                    : palette.textMuted,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Middle: Nav Links List
-            Expanded(
-              child: ListView.builder(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  final isSelected = currentRoute == item.route;
-                  final localizedTitle =
-                      t.tr(item.keyName, fallback: item.defaultTitle);
-
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => context.go(item.route),
-                        borderRadius: BorderRadius.circular(12),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 11),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? palette.primary.withValues(alpha: 0.12)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                            border: isSelected
-                                ? Border.all(color: palette.outline)
-                                : null,
                           ),
-                          child: Row(
+                          const SizedBox(height: 4),
+                          Row(
                             children: [
-                              if (item.svgAsset != null)
-                                SvgPicture.asset(
-                                  item.svgAsset!,
-                                  width: 20,
-                                  height: 20,
-                                  colorFilter: ColorFilter.mode(
-                                    isSelected
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: isStudying
+                                      ? AppColors.success
+                                      : palette.textMuted.withAlpha(120),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isStudying
+                                    ? t.tr('studying', fallback: 'Estudando')
+                                    : t.tr('idle', fallback: 'Inativo'),
+                                style: TextStyle(
+                                  color: isStudying
+                                      ? AppColors.success
+                                      : palette.textMuted,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Middle: Nav Links List
+              Expanded(
+                child: ListView.builder(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final isSelected = currentRoute == item.route;
+                    final localizedTitle =
+                        t.tr(item.keyName, fallback: item.defaultTitle);
+
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => context.go(item.route),
+                          borderRadius: BorderRadius.circular(12),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 11),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? palette.primary.withValues(alpha: 0.12)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              border: isSelected
+                                  ? Border.all(color: palette.outline)
+                                  : null,
+                            ),
+                            child: Row(
+                              children: [
+                                if (item.svgAsset != null)
+                                  SvgPicture.asset(
+                                    item.svgAsset!,
+                                    width: 20,
+                                    height: 20,
+                                    colorFilter: ColorFilter.mode(
+                                      isSelected
+                                          ? palette.primary
+                                          : palette.textSecondary,
+                                      BlendMode.srcIn,
+                                    ),
+                                  )
+                                else
+                                  Icon(
+                                    item.fallbackIcon,
+                                    size: 20,
+                                    color: isSelected
                                         ? palette.primary
                                         : palette.textSecondary,
-                                    BlendMode.srcIn,
                                   ),
-                                )
-                              else
-                                Icon(
-                                  item.fallbackIcon,
-                                  size: 20,
-                                  color: isSelected
-                                      ? palette.primary
-                                      : palette.textSecondary,
-                                ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Text(
-                                  localizedTitle,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? palette.textPrimary
-                                        : palette.textSecondary,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    fontSize: 14,
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Text(
+                                    localizedTitle,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? palette.textPrimary
+                                          : palette.textSecondary,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              if (item.route == '/notifications' &&
-                                  hasUnread &&
-                                  currentRoute != '/notifications') ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.error,
-                                    shape: BoxShape.circle,
+                                if (item.route == '/notifications' &&
+                                    hasUnread &&
+                                    currentRoute != '/notifications') ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.error,
+                                      shape: BoxShape.circle,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
 
-            // Footer: Notification Bell & Logout
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: palette.border)),
+              // Footer: Notification Bell & Logout
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: palette.border)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const NotificationBell(),
+                    IconButton(
+                      icon: Icon(Icons.logout_rounded,
+                          color: palette.textMuted, size: 20),
+                      tooltip: t.tr('logout', fallback: 'Sair'),
+                      onPressed: () {
+                        ref.read(authStateProvider.notifier).logout();
+                      },
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const NotificationBell(),
-                  IconButton(
-                    icon: Icon(Icons.logout_rounded,
-                        color: palette.textMuted, size: 20),
-                    tooltip: t.tr('logout', fallback: 'Sair'),
-                    onPressed: () {
-                      ref.read(authStateProvider.notifier).logout();
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

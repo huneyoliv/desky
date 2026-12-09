@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'custom_theme.dart';
 import 'theme_palette.dart';
+import 'theme_signing.dart';
 import 'theme_spec.dart';
 
 /// Strict reader/writer for self-contained Desky theme packages.
@@ -16,6 +17,11 @@ class DkyCodec {
   static const int maxManifestBytes = 64 * 1024;
   static const int maxAssetBytes = 50 * 1024 * 1024;
   static const int maxEntries = 8;
+  static const int maxSpecEntries = 20;
+  static const int maxThemeBytes = 256 * 1024;
+  static const int maxSignatureBytes = 16 * 1024;
+  static const int signedPackageSchemaVersion = 3;
+  static const String signaturePath = 'signature.json';
   static const String manifestPath = 'manifest.json';
 
   static List<int> encode(CustomTheme theme) {
@@ -501,10 +507,11 @@ class DkyCodec {
       throw const CustomThemeValidationException('Theme package is too large.');
     }
     final archive = ZipDecoder().decodeBytes(bytes);
-    if (archive.length > maxEntries + 1) {
+    if (archive.length > maxSpecEntries) {
       throw const CustomThemeValidationException('Too many package entries.');
     }
     final entries = <String, ArchiveFile>{};
+    var total = 0;
     for (final entry in archive) {
       if (!entry.isFile || entry.isSymbolicLink) {
         throw CustomThemeValidationException(
@@ -516,11 +523,23 @@ class DkyCodec {
         throw CustomThemeValidationException(
             'Duplicate case-insensitive entry: ${entry.name}');
       }
+      if (entry.size < 0 || entry.size > maxAssetBytes) {
+        throw CustomThemeValidationException(
+            'Asset is too large: ${entry.name}');
+      }
+      total += entry.size;
+      if (total > maxUncompressedBytes) {
+        throw const CustomThemeValidationException(
+            'Theme package exceeds the uncompressed size limit.');
+      }
       entries[key] = entry;
     }
     final manifestEntry = entries[manifestPath];
     if (manifestEntry == null) {
       throw const CustomThemeValidationException('manifest.json is missing.');
+    }
+    if (manifestEntry.size > maxManifestBytes) {
+      throw const CustomThemeValidationException('Manifest is too large.');
     }
     final manifest =
         _map(jsonDecode(utf8.decode(_read(manifestEntry))), 'manifest');
@@ -533,9 +552,18 @@ class DkyCodec {
       if (themeEntry == null) {
         throw const CustomThemeValidationException('theme.json is missing.');
       }
-      final spec =
-          ThemeSpec.fromManifest(jsonDecode(utf8.decode(_read(themeEntry))));
-      _validateSpecAssets(spec, entries);
+      if (themeEntry.size > maxManifestBytes) {
+        throw const CustomThemeValidationException('theme.json is too large.');
+      }
+      final ThemeSpec spec;
+      try {
+        spec =
+            ThemeSpec.fromManifest(jsonDecode(utf8.decode(_read(themeEntry))));
+      } on ThemeSpecValidationException catch (error) {
+        throw CustomThemeValidationException(error.message);
+      }
+      _validateSpecManifest(spec, manifest);
+      _validateSpecAssets(spec, manifest, entries);
       return spec;
     }
     if (schemaVersion == 1) {
@@ -555,6 +583,12 @@ class DkyCodec {
     if (body != null) {
       typography[TypographyRole.app] = TextStyleSpec(
         fontAssetId: body.asset,
+      );
+    }
+    final display = roleFont(theme.fonts.display);
+    if (display != null) {
+      typography[TypographyRole.title] = TextStyleSpec(
+        fontAssetId: display.asset,
       );
     }
     final timer = roleFont(theme.fonts.timer);
@@ -589,6 +623,7 @@ class DkyCodec {
       basePresetId: theme.palette.id,
       palette: (customPaletteToManifest(theme.palette)..remove('brightness'))
           .map((key, value) => MapEntry(key, value! as String)),
+      paletteBrightness: theme.palette.brightness.name,
       typography: typography,
       wallpaper: wallpaper,
       surfaces: navTransparent
@@ -600,6 +635,7 @@ class DkyCodec {
           : const <String, ThemeSurface>{},
       overrides: const <String, Map<String, Object>>{},
       screenOverrides: const <String, Map<String, Map<String, Object>>>{},
+      sourceSchemaVersion: 1,
     );
   }
 
@@ -667,13 +703,17 @@ class DkyCodec {
         spec.surfaces[ThemeSurfaceIds.navigationBar]?.style ==
             SurfaceStyle.transparent;
     final assets = <CustomThemeAsset>[];
+    final addedAssets = <String>{};
     void addAsset(String? assetId) {
       if (assetId == null) return;
+      final key = assetId.toLowerCase();
+      if (!addedAssets.add(key)) return;
       final bytes = assetBytes[assetId] ?? const <int>[];
       assets.add(CustomThemeAsset(path: assetId, bytes: bytes));
     }
 
     addAsset(spec.typography[TypographyRole.app]?.fontAssetId);
+    addAsset(spec.typography[TypographyRole.title]?.fontAssetId);
     addAsset(spec.typography[TypographyRole.timer]?.fontAssetId);
     addAsset(spec.wallpaper.assetId);
 
@@ -689,7 +729,12 @@ class DkyCodec {
                 family: 'App',
                 asset: spec.typography[TypographyRole.app]!.fontAssetId,
               ),
-        display: const CustomThemeFont(family: 'Display'),
+        display: spec.typography[TypographyRole.title]?.fontAssetId == null
+            ? const CustomThemeFont(family: 'Display')
+            : CustomThemeFont(
+                family: 'Display',
+                asset: spec.typography[TypographyRole.title]!.fontAssetId,
+              ),
         timer: spec.typography[TypographyRole.timer]?.fontAssetId == null
             ? const CustomThemeFont(family: 'Timer')
             : CustomThemeFont(
@@ -705,18 +750,17 @@ class DkyCodec {
     );
   }
 
-  /// Rebuilds a DeskyThemePalette from the spec's palette map, deriving
-  /// brightness from the background luminance.
+  /// Rebuilds a DeskyThemePalette from the spec's palette map, using the
+  /// stored brightness when present and the background luminance otherwise.
   static DeskyThemePalette _paletteFromSpec(ThemeSpec spec) {
     final colors = <String, Color>{
       for (final entry in spec.palette.entries)
         entry.key: _specColor(entry.value),
     };
     final background = colors['background'] ?? const Color(0xFF000000);
-    final luminance = 0.299 * background.red +
-        0.587 * background.green +
-        0.114 * background.blue;
-    final brightness = luminance > 160 ? Brightness.light : Brightness.dark;
+    final brightness = spec.effectivePaletteBrightness == 'light'
+        ? Brightness.light
+        : Brightness.dark;
     return DeskyThemePalette(
       id: spec.basePresetId == 'custom' ? spec.id : spec.basePresetId,
       nameKey: 'studio_custom',
@@ -748,43 +792,455 @@ class DkyCodec {
     return Color(0xff000000 | int.parse(match.group(1)!, radix: 16));
   }
 
-  /// Validates that every asset referenced by the spec exists in the
-  /// package with a coherent signature and size.
-  static void _validateSpecAssets(
-      ThemeSpec spec, Map<String, ArchiveFile> entries) {
-    final references = <String, String>{};
-    for (final role in spec.typography.values) {
-      final assetId = role.fontAssetId;
-      if (assetId != null) references[assetId.toLowerCase()] = 'font';
-    }
-    final wallpaper = spec.wallpaper;
-    if (wallpaper.kind == 'image') {
-      final assetId = wallpaper.assetId;
-      if (assetId == null) {
-        throw const CustomThemeValidationException(
-            'Wallpaper image asset is missing.');
-      }
-      references[assetId.toLowerCase()] = 'image';
-    }
-    if (wallpaper.kind == 'video') {
-      final assetId = wallpaper.assetId;
-      if (assetId == null) {
-        throw const CustomThemeValidationException(
-            'Wallpaper video asset is missing.');
-      }
-      references[assetId.toLowerCase()] = 'video';
-    }
-    for (final reference in references.entries) {
-      final entry = entries[reference.key];
-      if (entry == null) {
-        throw CustomThemeValidationException('Missing asset: ${reference.key}');
-      }
-      final bytes = _read(entry);
-      if (bytes.length > maxAssetBytes) {
+  static void _validateSpecManifest(
+      ThemeSpec spec, Map<String, dynamic> manifest) {
+    final metadata = <String, Object?>{
+      'id': spec.id,
+      'name': spec.name,
+      'author': spec.author,
+      'description': spec.description,
+      'version': spec.version,
+    };
+    for (final entry in metadata.entries) {
+      if (manifest[entry.key] != entry.value) {
         throw CustomThemeValidationException(
-            'Asset is too large: ${reference.key}');
+            'Manifest metadata mismatch: ${entry.key}');
       }
-      _validateMagic(reference.key, reference.value, bytes);
     }
   }
+
+  /// Validates the manifest, every direct and per-screen reference, and the
+  /// absence of undeclared or unreferenced payloads before returning a spec.
+  static void _validateSpecAssets(
+    ThemeSpec spec,
+    Map<String, dynamic> manifest,
+    Map<String, ArchiveFile> entries,
+  ) {
+    final references = <String, String>{};
+    void addReference(String? assetId, String role, String missingMessage) {
+      if (assetId == null) {
+        throw CustomThemeValidationException(missingMessage);
+      }
+      final key = assetId.toLowerCase();
+      final previousRole = references[key];
+      if (previousRole != null && previousRole != role) {
+        throw CustomThemeValidationException(
+            'Asset has conflicting roles: $assetId');
+      }
+      references[key] = role;
+    }
+
+    for (final role in spec.typography.values) {
+      final assetId = role.fontAssetId;
+      if (assetId != null) addReference(assetId, 'font', 'Font asset missing.');
+    }
+
+    void addWallpaperReferences(ThemeWallpaper wallpaper) {
+      if (wallpaper.kind == 'image') {
+        addReference(
+            wallpaper.assetId, 'image', 'Wallpaper image asset is missing.');
+      } else if (wallpaper.kind == 'video') {
+        addReference(
+            wallpaper.assetId, 'video', 'Wallpaper video asset is missing.');
+      } else if (wallpaper.assetId != null) {
+        throw const CustomThemeValidationException(
+            'Color wallpaper must not reference an asset.');
+      }
+      for (final scoped in wallpaper.perScreen.values) {
+        addWallpaperReferences(scoped);
+      }
+    }
+
+    addWallpaperReferences(spec.wallpaper);
+
+    final declarations = <String, _SpecAssetDeclaration>{};
+    for (final raw in _list(manifest['assets'], 'assets')) {
+      final item = _map(raw, 'asset');
+      final path = _safePath(_text(item['path'], 'asset.path'));
+      if (!path.startsWith('assets/')) {
+        throw CustomThemeValidationException('Unsafe asset path: $path');
+      }
+      final size = _integer(item['size'], 'asset.size');
+      if (size <= 0 || size > maxAssetBytes) {
+        throw CustomThemeValidationException('Invalid asset size: $path');
+      }
+      final hash = _text(item['sha256'], 'asset.sha256');
+      if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
+        throw const CustomThemeValidationException('Invalid asset SHA-256.');
+      }
+      final key = path.toLowerCase();
+      if (declarations.containsKey(key)) {
+        throw CustomThemeValidationException(
+            'Duplicate case-insensitive asset path: $path');
+      }
+      declarations[key] =
+          _SpecAssetDeclaration(path: path, size: size, sha256: hash);
+    }
+
+    if (declarations.length != references.length ||
+        !declarations.keys.every(references.containsKey)) {
+      throw const CustomThemeValidationException(
+          'Manifest assets must exactly match spec references.');
+    }
+
+    final preview = entries['preview.png'];
+    final expectedEntryCount =
+        references.length + 2 + (preview == null ? 0 : 1);
+    if (entries.length != expectedEntryCount) {
+      throw const CustomThemeValidationException(
+          'Package contains missing or orphaned entries.');
+    }
+    for (final key in entries.keys) {
+      if (key != manifestPath && key != 'theme.json' && key != 'preview.png') {
+        if (!declarations.containsKey(key)) {
+          throw CustomThemeValidationException('Orphaned asset: $key');
+        }
+      }
+    }
+
+    for (final reference in references.entries) {
+      final key = reference.key;
+      final role = reference.value;
+      final declaration = declarations[key]!;
+      final entry = entries[key];
+      if (entry == null) {
+        throw CustomThemeValidationException('Missing asset: $key');
+      }
+      _validateRoleSize(key, role, entry.size);
+      if (entry.size != declaration.size) {
+        throw CustomThemeValidationException('Asset size mismatch: $key');
+      }
+      final bytes = _read(entry);
+      if (bytes.length != declaration.size) {
+        throw CustomThemeValidationException('Asset size mismatch: $key');
+      }
+      if (cryptoSha256(bytes) != declaration.sha256) {
+        throw CustomThemeValidationException('Asset hash mismatch: $key');
+      }
+      _validateMagic(key, role, bytes);
+    }
+
+    if (preview != null) {
+      _validateRoleSize('preview.png', 'image', preview.size);
+      _validateMagic('preview.png', 'image', _read(preview));
+    }
+  }
+
+  /// Encodes and signs a portable v3 package with the installation identity.
+  static Future<Uint8List> encodeSignedSpec({
+    required ThemeSpec spec,
+    required Map<String, List<int>> assets,
+    required ThemeSigningService signingService,
+    List<int>? previewPng,
+  }) async {
+    final normalized = ThemeSpec.fromManifest(
+      jsonDecode(jsonEncode(spec.toManifest())),
+    );
+    final themeJson = utf8.encode(jsonEncode(normalized.toManifest()));
+    if (themeJson.length > maxThemeBytes) {
+      throw const CustomThemeValidationException('theme.json is too large.');
+    }
+
+    final sortedAssets = assets.entries.toList(growable: false)
+      ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
+    final folded = <String>{};
+    final declarations = <Map<String, Object?>>[];
+    var total = themeJson.length;
+    for (final entry in sortedAssets) {
+      final path = _safePath(entry.key);
+      if (!path.startsWith('assets/') ||
+          !folded.add(path.toLowerCase()) ||
+          entry.value.isEmpty ||
+          entry.value.length > maxAssetBytes) {
+        throw CustomThemeValidationException('Invalid asset: $path');
+      }
+      total += entry.value.length;
+      declarations.add(_payloadDeclaration(path, entry.value));
+    }
+    final manifest = <String, Object?>{
+      'format': themeSpecFormat,
+      'schemaVersion': signedPackageSchemaVersion,
+      'id': normalized.id,
+      'name': normalized.name,
+      'author': normalized.author,
+      'description': normalized.description,
+      'version': normalized.version,
+      'theme': _payloadDeclaration('theme.json', themeJson),
+      'assets': declarations,
+      if (previewPng != null)
+        'preview': _payloadDeclaration('preview.png', previewPng),
+    };
+    final manifestJson = utf8.encode(jsonEncode(manifest));
+    if (manifestJson.length > maxManifestBytes) {
+      throw const CustomThemeValidationException('Manifest is too large.');
+    }
+    final signature = await signingService.sign(
+      themeSignedMessage(manifestJson),
+    );
+    final signatureJson = utf8.encode(
+      jsonEncode(<String, Object?>{
+        'format': 'desky.theme.signature',
+        'schemaVersion': 1,
+        'algorithm': themeSignatureAlgorithm,
+        'keyId': signature.keyId,
+        'publicKey': signature.publicKeyBase64,
+        'signature': signature.signatureBase64,
+      }),
+    );
+    if (signatureJson.length > maxSignatureBytes) {
+      throw const CustomThemeValidationException('Signature is too large.');
+    }
+    total += manifestJson.length + signatureJson.length;
+    if (previewPng != null) total += previewPng.length;
+    if (total > maxUncompressedBytes) {
+      throw const CustomThemeValidationException(
+        'Theme package exceeds the uncompressed size limit.',
+      );
+    }
+
+    final archive = Archive()
+      ..add(ArchiveFile.bytes(manifestPath, manifestJson))
+      ..add(ArchiveFile.bytes('theme.json', themeJson))
+      ..add(ArchiveFile.bytes(signaturePath, signatureJson));
+    if (previewPng != null) {
+      archive.add(ArchiveFile.bytes('preview.png', previewPng));
+    }
+    for (final entry in sortedAssets) {
+      archive.add(ArchiveFile.bytes(entry.key, entry.value));
+    }
+    final bytes = ZipEncoder().encode(archive);
+    if (bytes.length > maxPackageBytes) {
+      throw const CustomThemeValidationException('Theme package is too large.');
+    }
+    await decodeSignedSpec(bytes, signingService: signingService);
+    return Uint8List.fromList(bytes);
+  }
+
+  /// Verifies signature, signer trust and every payload before returning bytes.
+  static Future<DecodedDkyPackage> decodeSignedSpec(
+    List<int> bytes, {
+    required ThemeSigningService signingService,
+    bool requireTrusted = true,
+  }) async {
+    if (bytes.length > maxPackageBytes) {
+      throw const CustomThemeValidationException('Theme package is too large.');
+    }
+    final archive = ZipDecoder().decodeBytes(bytes);
+    if (archive.length > maxSpecEntries) {
+      throw const CustomThemeValidationException('Too many package entries.');
+    }
+    final entries = <String, ArchiveFile>{};
+    var total = 0;
+    for (final entry in archive) {
+      if (!entry.isFile || entry.isSymbolicLink) {
+        throw CustomThemeValidationException(
+          'Directories and links are not allowed: ${entry.name}',
+        );
+      }
+      _safePath(entry.name);
+      final key = entry.name.toLowerCase();
+      if (entries.containsKey(key) ||
+          entry.size < 0 ||
+          entry.size > maxAssetBytes) {
+        throw CustomThemeValidationException('Invalid package entry: $key');
+      }
+      total += entry.size;
+      if (total > maxUncompressedBytes) {
+        throw const CustomThemeValidationException(
+          'Theme package exceeds the uncompressed size limit.',
+        );
+      }
+      entries[key] = entry;
+    }
+
+    final manifestEntry = entries[manifestPath];
+    final signatureEntry = entries[signaturePath];
+    final themeEntry = entries['theme.json'];
+    if (manifestEntry == null || signatureEntry == null || themeEntry == null) {
+      throw const CustomThemeValidationException(
+        'Signed theme package is incomplete.',
+      );
+    }
+    if (manifestEntry.size > maxManifestBytes ||
+        signatureEntry.size > maxSignatureBytes ||
+        themeEntry.size > maxThemeBytes) {
+      throw const CustomThemeValidationException(
+        'Signed theme metadata is too large.',
+      );
+    }
+    final manifestBytes = _read(manifestEntry);
+    final manifest = _map(
+      jsonDecode(utf8.decode(manifestBytes)),
+      'manifest',
+    );
+    if (manifest['format'] != themeSpecFormat ||
+        _integer(manifest['schemaVersion'], 'schemaVersion') !=
+            signedPackageSchemaVersion) {
+      throw const CustomThemeValidationException(
+        'Unsigned or unsupported theme package.',
+      );
+    }
+    final signature = _parsePackageSignature(signatureEntry);
+    final valid = await signingService.verify(
+      themeSignedMessage(manifestBytes),
+      signature,
+    );
+    if (!valid) {
+      throw const CustomThemeValidationException(
+        'Theme signature does not match its payload.',
+      );
+    }
+
+    final themeBytes = _read(themeEntry);
+    _verifyPayloadDeclaration(themeBytes, manifest['theme'], 'theme.json');
+    final ThemeSpec spec;
+    try {
+      spec = ThemeSpec.fromManifest(jsonDecode(utf8.decode(themeBytes)));
+    } on ThemeSpecValidationException catch (error) {
+      throw CustomThemeValidationException(error.message);
+    }
+    _validateSpecManifest(spec, manifest);
+    if (requireTrusted && !await signingService.isTrusted(signature)) {
+      throw UntrustedThemeSignerException(signature);
+    }
+
+    final payloadEntries = Map<String, ArchiveFile>.of(entries)
+      ..remove(signaturePath);
+    final unsignedManifest = <String, Object?>{
+      'format': themeSpecFormat,
+      'schemaVersion': themeSpecSchemaVersion,
+      'id': manifest['id'],
+      'name': manifest['name'],
+      'author': manifest['author'],
+      'description': manifest['description'],
+      'version': manifest['version'],
+      'assets': manifest['assets'],
+    };
+    _validateSpecAssets(spec, unsignedManifest, payloadEntries);
+
+    final previewEntry = entries['preview.png'];
+    if (previewEntry != null) {
+      final previewBytes = _read(previewEntry);
+      _verifyPayloadDeclaration(
+        previewBytes,
+        manifest['preview'],
+        'preview.png',
+      );
+    } else if (manifest.containsKey('preview')) {
+      throw const CustomThemeValidationException('preview.png is missing.');
+    }
+
+    final resources = <String, List<int>>{};
+    for (final raw in _list(manifest['assets'], 'assets')) {
+      final path = _safePath(_text(_map(raw, 'asset')['path'], 'asset.path'));
+      resources[path] =
+          List<int>.unmodifiable(_read(entries[path.toLowerCase()]!));
+    }
+    return DecodedDkyPackage(
+      spec: spec,
+      assets: Map<String, List<int>>.unmodifiable(resources),
+      previewPng: previewEntry == null
+          ? null
+          : List<int>.unmodifiable(_read(previewEntry)),
+      signature: signature,
+    );
+  }
+
+  static Map<String, Object?> _payloadDeclaration(
+    String path,
+    List<int> bytes,
+  ) =>
+      <String, Object?>{
+        'path': path,
+        'size': bytes.length,
+        'sha256': cryptoSha256(bytes),
+      };
+
+  static void _verifyPayloadDeclaration(
+    List<int> bytes,
+    Object? rawDeclaration,
+    String expectedPath,
+  ) {
+    final declaration = _map(rawDeclaration, expectedPath);
+    if (_text(declaration['path'], '$expectedPath.path') != expectedPath ||
+        _integer(declaration['size'], '$expectedPath.size') != bytes.length ||
+        _text(declaration['sha256'], '$expectedPath.sha256') !=
+            cryptoSha256(bytes)) {
+      throw CustomThemeValidationException(
+        'Signed payload mismatch: $expectedPath',
+      );
+    }
+  }
+
+  static ThemePackageSignature _parsePackageSignature(ArchiveFile entry) {
+    try {
+      final map = _map(
+        jsonDecode(utf8.decode(_read(entry))),
+        'signature',
+      );
+      if (map['format'] != 'desky.theme.signature' ||
+          _integer(map['schemaVersion'], 'signature.schemaVersion') != 1 ||
+          _text(map['algorithm'], 'signature.algorithm') !=
+              themeSignatureAlgorithm) {
+        throw const CustomThemeValidationException(
+          'Unsupported theme signature.',
+        );
+      }
+      final signature = ThemePackageSignature(
+        publicKey: base64Decode(_text(map['publicKey'], 'signature.publicKey')),
+        signatureBytes:
+            base64Decode(_text(map['signature'], 'signature.signature')),
+      );
+      if (_text(map['keyId'], 'signature.keyId') != signature.keyId) {
+        throw const CustomThemeValidationException(
+          'Theme signer key ID mismatch.',
+        );
+      }
+      return signature;
+    } on FormatException {
+      throw const CustomThemeValidationException('Invalid theme signature.');
+    } on ArgumentError {
+      throw const CustomThemeValidationException('Invalid theme signature.');
+    }
+  }
+
+  static void _validateRoleSize(String path, String role, int size) {
+    final limit = role == 'video' ? 50 * 1024 * 1024 : 20 * 1024 * 1024;
+    if (size <= 0 || size > limit) {
+      throw CustomThemeValidationException('Invalid $role size: $path');
+    }
+  }
+}
+
+class DecodedDkyPackage {
+  const DecodedDkyPackage({
+    required this.spec,
+    required this.assets,
+    required this.previewPng,
+    required this.signature,
+  });
+
+  final ThemeSpec spec;
+  final Map<String, List<int>> assets;
+  final List<int>? previewPng;
+  final ThemePackageSignature signature;
+}
+
+class UntrustedThemeSignerException extends CustomThemeValidationException {
+  UntrustedThemeSignerException(this.signature)
+      : super('Theme signer is not trusted: ${signature.keyId}');
+
+  final ThemePackageSignature signature;
+}
+
+class _SpecAssetDeclaration {
+  const _SpecAssetDeclaration({
+    required this.path,
+    required this.size,
+    required this.sha256,
+  });
+
+  final String path;
+  final int size;
+  final String sha256;
 }

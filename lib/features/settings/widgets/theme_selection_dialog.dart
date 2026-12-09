@@ -5,9 +5,13 @@ import '../../../core/localization/app_translation.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/custom_theme.dart';
 import '../../../core/theme/custom_theme_providers.dart';
+import '../../../core/theme/custom_theme_store.dart';
 import '../../../core/theme/theme_palette.dart';
+import '../../../core/theme/theme_signing.dart';
+import '../../../core/theme/theme_signing_providers.dart';
 import '../theme_notifier.dart';
 import '../../../core/theme/dky_codec.dart';
+import '../custom_theme_flags.dart';
 import 'theme_studio_screen.dart';
 
 class ThemeSelectionDialog extends ConsumerWidget {
@@ -27,10 +31,13 @@ class ThemeSelectionDialog extends ConsumerWidget {
     final themeNotifier = ref.read(themeNotifierProvider.notifier);
     final customCatalog = ref.watch(customThemeCatalogProvider);
     final customThemes = customCatalog.asData?.value ?? const <CustomTheme>[];
+    // Custom themes (Theme Studio, import, editing) ship disabled behind a
+    // master flag; only the built-in presets are offered while it is off.
+    final customEnabled = kCustomThemesEnabled;
     final customHeaderIndex = DeskyThemePalette.presets.length;
-    // The custom section header (Importar/Criar) is always visible, even
-    // before any custom theme is installed.
-    final itemCount = customHeaderIndex + 1 + customThemes.length;
+    final itemCount = customEnabled
+        ? customHeaderIndex + 1 + customThemes.length
+        : customHeaderIndex;
 
     return Dialog(
       backgroundColor: activeTheme.card,
@@ -87,6 +94,7 @@ class ThemeSelectionDialog extends ConsumerWidget {
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   if (index >= customHeaderIndex) {
+                    if (!customEnabled) return const SizedBox.shrink();
                     if (index == customHeaderIndex) {
                       return _buildCustomHeader(context, ref, activeTheme);
                     }
@@ -236,6 +244,11 @@ class ThemeSelectionDialog extends ConsumerWidget {
             icon: const Icon(Icons.file_open_outlined, size: 18),
             label: Text(t.tr('theme_custom_import', fallback: 'Importar')),
           ),
+          IconButton(
+            tooltip: 'Minha assinatura de temas',
+            onPressed: () => _showSigningIdentity(context, ref),
+            icon: const Icon(Icons.key_outlined),
+          ),
           ElevatedButton.icon(
             onPressed: () => _openEditor(context, ref),
             style: ElevatedButton.styleFrom(
@@ -292,11 +305,22 @@ class ThemeSelectionDialog extends ConsumerWidget {
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'Exportar',
-              icon: const Icon(Icons.ios_share, size: 18),
-              color: active.textSecondary,
-              onPressed: () => _exportTheme(context, ref, theme),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Editar',
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  color: active.textSecondary,
+                  onPressed: () => _openExistingEditor(context, ref, theme),
+                ),
+                IconButton(
+                  tooltip: 'Exportar',
+                  icon: const Icon(Icons.ios_share, size: 18),
+                  color: active.textSecondary,
+                  onPressed: () => _exportTheme(context, ref, theme),
+                ),
+              ],
             ),
           ],
         ),
@@ -312,25 +336,110 @@ class ThemeSelectionDialog extends ConsumerWidget {
         allowedExtensions: const ['dky'],
       );
       final path = picked?.files.single.path;
-      if (path == null) return;
-      final result = await ref.read(customThemeStoreProvider).importDky(path);
+      if (path == null || path.isEmpty) return;
+      final store = ref.read(customThemeStoreProvider);
+      CustomThemeImportResult result;
+      try {
+        result = await store.importDky(path);
+      } on UntrustedThemeSignerException catch (pending) {
+        if (!context.mounted) return;
+        final trusted = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Confiar no signatário?'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'O pacote tem uma assinatura válida, mas esta identidade '
+                    'ainda não é confiável. Confira o fingerprint com quem '
+                    'compartilhou o tema. A assinatura garante integridade e '
+                    'autoria da chave; os arquivos também passarão pela '
+                    'validação de segurança do Desky.',
+                  ),
+                  const SizedBox(height: 16),
+                  SelectableText(
+                    formatThemeFingerprint(pending.signature.keyId),
+                    style: const TextStyle(fontFamily: 'monospace'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Confiar e importar'),
+              ),
+            ],
+          ),
+        );
+        if (trusted != true) return;
+        await ref.read(themeSigningServiceProvider).trust(pending.signature);
+        result = await store.importDky(path);
+      }
       ref.invalidate(customThemeCatalogProvider);
-      messenger.showSnackBar(SnackBar(
-        content: Text(
-          result.deduplicated
-              ? 'Tema já estava instalado.'
-              : 'Tema "${result.theme.name}" importado.',
-        ),
-      ));
-    } catch (error) {
       messenger.showSnackBar(
-          SnackBar(content: Text('Falha ao importar tema: $error')));
+        SnackBar(
+          content: Text(
+            result.deduplicated
+                ? 'Tema já estava instalado.'
+                : 'Tema "${result.theme.name}" importado com assinatura verificada.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Falha ao importar tema: $error')),
+        );
+      }
     }
   }
 
+  Future<void> _showSigningIdentity(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final identity = await ref.read(themeSigningServiceProvider).getIdentity();
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Minha assinatura de temas'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Compartilhe este fingerprint público para que outra instalação '
+              'confira a origem dos seus pacotes. A chave privada não sai '
+              'deste dispositivo.',
+            ),
+            const SizedBox(height: 16),
+            SelectableText(
+              formatThemeFingerprint(identity.keyId),
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Fechar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openEditor(BuildContext context, WidgetRef ref) async {
-    final palette =
-        DeskyThemePalette.fromId(ref.read(themeNotifierProvider).id);
+    final palette = ref.read(themeNotifierProvider);
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => ThemeStudioScreen(
@@ -339,6 +448,36 @@ class ThemeSelectionDialog extends ConsumerWidget {
       ),
     );
     ref.invalidate(customThemeCatalogProvider);
+  }
+
+  Future<void> _openExistingEditor(
+    BuildContext context,
+    WidgetRef ref,
+    CustomTheme theme,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final store = ref.read(customThemeStoreProvider);
+      final spec = await store.loadSpec(theme.id);
+      if (spec == null) throw StateError('Tema instalado não encontrado.');
+      final resources = await store.loadSpecResources(theme.id);
+      if (!context.mounted) return;
+      await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ThemeStudioScreen(
+            initialSpec: spec,
+            initialResources: resources,
+          ),
+        ),
+      );
+      ref.invalidate(customThemeCatalogProvider);
+    } catch (error) {
+      if (context.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Falha ao abrir o tema: $error')),
+        );
+      }
+    }
   }
 
   Future<void> _exportTheme(

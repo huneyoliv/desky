@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:archive/archive.dart';
 import 'package:desky/core/theme/custom_theme.dart';
 import 'package:desky/core/theme/dky_codec.dart';
 import 'package:desky/core/theme/theme_palette.dart';
@@ -23,6 +26,47 @@ const _mp4 = <int>[
   0x00,
 ];
 const _font = <int>[0, 1, 0, 0, 1, 2, 3, 4];
+const _png = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+Map<String, dynamic> _jsonMap(Object value) =>
+    jsonDecode(jsonEncode(value)) as Map<String, dynamic>;
+
+List<int> _package(
+  ThemeSpec spec,
+  Map<String, List<int>> assets, {
+  Map<String, dynamic>? manifest,
+  Map<String, dynamic>? theme,
+  Map<String, List<int>> extraEntries = const <String, List<int>>{},
+  void Function(Map<String, dynamic> manifest)? mutateManifest,
+}) {
+  final packageManifest = manifest ??
+      <String, dynamic>{
+        'format': themeSpecFormat,
+        'schemaVersion': themeSpecSchemaVersion,
+        'id': spec.id,
+        'name': spec.name,
+        'author': spec.author,
+        'description': spec.description,
+        'version': spec.version,
+        'assets': assets.entries
+            .map((entry) => <String, Object?>{
+                  'path': entry.key,
+                  'size': entry.value.length,
+                  'sha256': cryptoSha256(entry.value),
+                })
+            .toList(growable: false),
+      };
+  mutateManifest?.call(packageManifest);
+  final archive = Archive();
+  archive.add(ArchiveFile.bytes(
+      DkyCodec.manifestPath, utf8.encode(jsonEncode(packageManifest))));
+  archive.add(ArchiveFile.bytes(
+      'theme.json', utf8.encode(jsonEncode(theme ?? spec.toManifest()))));
+  for (final entry in {...assets, ...extraEntries}.entries) {
+    archive.add(ArchiveFile.bytes(entry.key, entry.value));
+  }
+  return ZipEncoder().encode(archive);
+}
 
 ThemeSpec _spec() => ThemeSpec(
       id: '123e4567-e89b-42d3-a456-426614174000',
@@ -127,6 +171,112 @@ void main() {
         },
       ),
       throwsA(isA<CustomThemeValidationException>()),
+    );
+  });
+
+  test('v2 validates per-screen wallpaper assets and rejects omissions', () {
+    final spec = _spec();
+    final theme = _jsonMap(spec.toManifest());
+    theme['wallpaper'] = <String, Object?>{
+      'kind': 'color',
+      'color': '#000000',
+      'perScreen': <String, Object?>{
+        'screen.reader': <String, Object?>{
+          'kind': 'image',
+          'assetId': 'assets/images/reader.png',
+        },
+      },
+    };
+    final assets = <String, List<int>>{
+      'assets/fonts/body.ttf': _font,
+      'assets/fonts/timer.ttf': _font,
+      'assets/images/reader.png': _png,
+    };
+
+    final decoded = DkyCodec.decodeSpec(_package(spec, assets, theme: theme));
+    expect(decoded.wallpaper.forScreen('screen.reader').assetId,
+        'assets/images/reader.png');
+
+    assets.remove('assets/images/reader.png');
+    expect(
+      () => DkyCodec.decodeSpec(_package(spec, assets, theme: theme)),
+      throwsA(isA<CustomThemeValidationException>()
+          .having((error) => error.message, 'message', contains('references'))),
+    );
+  });
+
+  test('v2 enforces manifest metadata, declarations, size and SHA-256', () {
+    final spec = _spec();
+    Map<String, List<int>> assets() => <String, List<int>>{
+          'assets/fonts/body.ttf': _font,
+          'assets/fonts/timer.ttf': _font,
+          'assets/videos/loop.mp4': _mp4,
+        };
+
+    expect(
+      () => DkyCodec.decodeSpec(_package(spec, assets(),
+          mutateManifest: (manifest) => manifest['name'] = 'Outro nome')),
+      throwsA(isA<CustomThemeValidationException>()
+          .having((error) => error.message, 'message', contains('metadata'))),
+    );
+    expect(
+      () => DkyCodec.decodeSpec(
+          _package(spec, assets(), mutateManifest: (manifest) {
+        manifest['assets'] =
+            List<dynamic>.of(manifest['assets'] as List<dynamic>)..removeAt(0);
+      })),
+      throwsA(isA<CustomThemeValidationException>().having(
+          (error) => error.message, 'message', contains('exactly match'))),
+    );
+    expect(
+      () => DkyCodec.decodeSpec(
+          _package(spec, assets(), mutateManifest: (manifest) {
+        final declared =
+            (manifest['assets'] as List<dynamic>).first as Map<String, dynamic>;
+        declared['size'] = 50 * 1024 * 1024 + 1;
+      })),
+      throwsA(isA<CustomThemeValidationException>().having(
+          (error) => error.message, 'message', contains('Invalid asset size'))),
+    );
+    expect(
+      () => DkyCodec.decodeSpec(
+          _package(spec, assets(), mutateManifest: (manifest) {
+        final declared =
+            (manifest['assets'] as List<dynamic>).first as Map<String, dynamic>;
+        declared['sha256'] = List.filled(64, '0').join();
+      })),
+      throwsA(isA<CustomThemeValidationException>().having(
+          (error) => error.message, 'message', contains('hash mismatch'))),
+    );
+  });
+
+  test('v2 rejects orphan entries and oversized JSON before parsing', () {
+    final spec = _spec();
+    final assets = <String, List<int>>{
+      'assets/fonts/body.ttf': _font,
+      'assets/fonts/timer.ttf': _font,
+      'assets/videos/loop.mp4': _mp4,
+    };
+    expect(
+      () => DkyCodec.decodeSpec(_package(spec, assets,
+          extraEntries: const {'assets/orphan.png': _png})),
+      throwsA(isA<CustomThemeValidationException>()
+          .having((error) => error.message, 'message', contains('orphaned'))),
+    );
+
+    expect(
+      () => DkyCodec.decodeSpec(_package(spec, assets,
+          mutateManifest: (manifest) =>
+              manifest['padding'] = List.filled(64 * 1024, 'x'))),
+      throwsA(isA<CustomThemeValidationException>().having(
+          (error) => error.message, 'message', 'Manifest is too large.')),
+    );
+    final oversizedTheme = _jsonMap(spec.toManifest())
+      ..['padding'] = List.filled(64 * 1024, 'x');
+    expect(
+      () => DkyCodec.decodeSpec(_package(spec, assets, theme: oversizedTheme)),
+      throwsA(isA<CustomThemeValidationException>().having(
+          (error) => error.message, 'message', 'theme.json is too large.')),
     );
   });
 

@@ -13,7 +13,7 @@ abstract interface class TimerVideoBackend {
   Future<void> play();
   Future<void> pause();
   Future<void> dispose();
-  Widget build(BuildContext context);
+  Widget build(BuildContext context, {BoxFit fit = BoxFit.cover});
 }
 
 typedef TimerVideoBackendFactory = TimerVideoBackend Function();
@@ -83,12 +83,12 @@ class MediaKitTimerVideoBackend implements TimerVideoBackend {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, {BoxFit fit = BoxFit.cover}) {
     final controller = _controller;
     if (controller == null) return const SizedBox.shrink();
     return Video(
       controller: controller,
-      fit: BoxFit.cover,
+      fit: fit,
       controls: NoVideoControls,
       wakelock: false,
       pauseUponEnteringBackgroundMode: false,
@@ -113,12 +113,14 @@ class TimerVideoBackground extends StatefulWidget {
     required this.fallback,
     this.backendFactory = MediaKitTimerVideoBackend.new,
     this.openTimeout = const Duration(seconds: 10),
+    this.fit = BoxFit.cover,
   });
 
   final String path;
   final Widget fallback;
   final TimerVideoBackendFactory backendFactory;
   final Duration openTimeout;
+  final BoxFit fit;
 
   @override
   State<TimerVideoBackground> createState() => _TimerVideoBackgroundState();
@@ -241,7 +243,9 @@ class _TimerVideoBackgroundState extends State<TimerVideoBackground>
       children: [
         widget.fallback,
         if (_ready && !_failed && backend != null)
-          Builder(builder: backend.build),
+          Builder(
+            builder: (context) => backend.build(context, fit: widget.fit),
+          ),
       ],
     );
   }

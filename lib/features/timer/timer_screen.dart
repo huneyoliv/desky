@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/theme/custom_theme_providers.dart';
+import '../../core/theme/resolved_theme_fonts.dart';
+import '../../core/theme/theme_spec.dart';
 import '../../core/theme/timer_appearance.dart';
 import '../../core/localization/app_translation.dart';
 import 'timer_notifier.dart';
@@ -72,6 +75,13 @@ class TimerScreen extends ConsumerWidget {
     };
 
     final appearance = ref.watch(settingsNotifierProvider);
+    final activeSpec = ref.watch(activeSpecProvider).valueOrNull;
+    final timerSpec = activeSpec != null &&
+            activeSpec.sourceSchemaVersion == themeSpecSchemaVersion
+        ? activeSpec.typography[TypographyRole.timer]
+        : null;
+    final resolvedTypography =
+        ref.watch(resolvedThemeTypographyProvider).valueOrNull;
 
     return _TimerBackground(
       child: Scaffold(
@@ -431,6 +441,10 @@ class TimerScreen extends ConsumerWidget {
                           elapsedMs: timerState.isPaused ? timerState.sessionRestMs : displayMs,
                           fontSize: 64,
                           fontFamily: timerFontFamilyName(appearance.timerFont),
+                          spec: timerSpec,
+                          specFontFamily: timerSpec == null
+                              ? null
+                              : resolvedTypography?.timerFamily,
                         ),
                         // Fixed-height slot: the paused chip and the subject
                         // name have different heights, and without a reserved

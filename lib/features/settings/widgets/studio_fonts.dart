@@ -47,7 +47,7 @@ class StudioFonts {
       final alias = aliasFor(entry.key, entry.value);
       try {
         final loader = FontLoader(alias)
-          ..addFont(Future.value(ByteData.view(entry.value.buffer)));
+          ..addFont(Future.value(ByteData.sublistView(entry.value)));
         await loader.load();
         aliases[entry.key] = alias;
       } catch (_) {
@@ -60,7 +60,10 @@ class StudioFonts {
 
 /// Tracks the loaded font aliases for the current editing session.
 final studioFontAliasesProvider =
-    FutureProvider<Map<String, String>>((ref) async {
-  final resources = ref.watch(studioResourcesProvider);
-  return StudioFonts.loadAll(resources);
-});
+    FutureProvider.autoDispose<Map<String, String>>(
+  (ref) async {
+    final resources = ref.watch(studioResourcesProvider);
+    return StudioFonts.loadAll(resources);
+  },
+  dependencies: <ProviderOrFamily>[studioResourcesProvider],
+);

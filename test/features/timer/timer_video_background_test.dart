@@ -51,7 +51,7 @@ class _FakeBackend implements TimerVideoBackend {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, {BoxFit fit = BoxFit.cover}) {
     return const ColoredBox(
       key: Key('fake-video-frame'),
       color: Color(0xFF000000),

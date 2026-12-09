@@ -1,6 +1,6 @@
 # Desky Theme Studio — relatório final
 
-Data: 2026-12-03 · Branch `release/v1.3.0` · Commits `ed881e2`→`7157df5` · Executável: ZIP v5 (`7b458774…a1`)
+Data: 2026-12-08 · Branch `release/v1.3.0` · Revisado após auditoria externa (d843bad) e hardening de lançamento.
 
 ## 1. Arquitetura anterior
 
@@ -38,14 +38,19 @@ Data: 2026-12-03 · Branch `release/v1.3.0` · Commits `ed881e2`→`7157df5` · 
 
 ## 6. Alterações no formato `.dky` e portabilidade
 
-- Schema 2: `manifest.json` (metadados + lista de assets com sha256) + `theme.json` (ThemeSpec) + assets em `assets/fonts|images|videos/` + `preview.png` opcional.
-- Import v1: migração automática para o modelo v2; export sempre v2; sem caminhos absolutos (referências relativas); limites mantidos (80 MiB pacote, 50 MiB asset, ≤8+1 entradas, manifest 64 KiB); proteções anti-zip-slip, anti-link, anti-entrada duplicada case-insensitive.
-- `preview.png` suportado no empacotamento; geração automática de prévia a partir da interface renderizada fica como pendência.
+- **Pacotes portáveis são schema 3 e assinados (Ed25519, por instalação)**: `manifest.json` (metadados + declarações `path/size/sha256` de `theme.json`, assets e `preview.png`) + `theme.json` (ThemeSpec v2) + `signature.json` + assets. A assinatura cobre o manifest exato; o manifest cobre todo o payload por SHA-256. Detalhes em `docs/theme-package-signing.md`.
+- **Importação pública só aceita pacotes assinados** com signatário confiável (a própria chave ou confirmação explícita de fingerprint). Temas v1/v2 já instalados continuam abrindo localmente; temas v1 instalados podem ser reexportados assinados.
+- Temas v1 instalados continuam legíveis; `loadSpec` migra v1→v2 preservando paleta, brightness, fonte display e navegação.
+- Defesas v2/v3: limites aplicados antes da leitura (manifest 64 KiB, theme.json 256 KiB, assinatura 16 KiB, asset 20/50 MiB, total 75 MiB, 20 entradas), SHA-256 verificado por payload, assets órfãos/ausentes rejeitados, referências `perScreen` validadas, zip-slip/links/duplicatas bloqueados.
+- `preview.png` é empacotado e verificado; a geração automática a partir da UI segue pendente.
 
-## 7. Resultados dos testes
+## 7. Resultados dos testes (rodada de lançamento, 2026-12-08)
 
-- Suíte completa: **920 testes aprovados** (+25 do Studio: spec 4, codec v2 4, superfícies 6, sidebar glass 2, cenários E/F 2, smoke de tela 1, wallpaper 2, fontes 2, controller/store 2).
-- `flutter analyze lib test`: sem issues. Build Windows release: OK. Smoke de execução: OK.
+- Suíte completa: **946 testes aprovados, 0 falhas** (4 ignorados por plataforma; +26 novos em relação aos 920 anteriores).
+- `flutter analyze lib test`: **sem issues**.
+- `flutter build windows --release`: **OK** (`build\windows\x64\runner\Release\desky.exe`).
+- Núcleo de temas: 59 testes (spec, codec v1/v2, codec assinado v3, superfícies, store/upsert/quotas, fontes resolvidas, identidade Ed25519/trust store).
+- Verificação visual: capturas da tela do Studio e da prévia com glass+glow validadas (`.agents/artifacts/theme-studio-screens/`).
 - Cenários da missão: A (AMOLED) ✓, B (glass) ✓, C (wallpaper animado) ✓, D (fonte externa) ✓, E (contorno) ✓, F (combinado) ✓, G (portabilidade) ✓, H (compatibilidade v1) ✓, I (edição/cancelamento) ✓, J (cobertura) ✓ na prévia e parcial no app real, K (cores dinâmicas) preservado e sobrescritas testadas ✓, L (arquivos inválidos) ✓ no codec/fontes.
 
 ## 8. Avaliação de desempenho
@@ -56,16 +61,18 @@ Data: 2026-12-03 · Branch `release/v1.3.0` · Commits `ed881e2`→`7157df5` · 
 
 ## 9. Limitações técnicas legítimas
 
-1. Vídeo na PRÉVIA do Studio aparece como espaço reservado (player real só no app aplicado).
-2. `paint.foreground` de contorno e sombras testados no nível do Text; glow usa a lista de shadows.
+1. Vídeo na PRÉVIA do Studio é um placeholder dedicado (o app aplicado roda o player real com fit do spec).
+2. A prévia do Studio edita apenas o escopo do Timer (telas múltiplas seguem pendentes); o wallpaper `perScreen` é aplicado no app por rota.
 3. 342 cores fixas ainda existem fora do núcleo — cobertura gradual por ID (shell/timer/cards primeiro).
 4. Blur não amostra através de janelas do SO (limitação do mecanismo), apenas do conteúdo Flutter atrás.
+5. Backup/portabilidade da chave privada de assinatura fica fora deste corte (ver `docs/theme-package-signing.md`).
 
 ## 10. Pendências reais
 
 - Geração automática de `preview.png` a partir da prévia renderizada (para loja futura).
-- Modos básico/avançado no painel; avisos de contraste.
+- Modos básico/avançado no painel; avisos de contraste; editor de gradiente/sombra de superfície.
 - Controles avançados de vídeo (velocidade; áudio permanece desabilitado por padrão).
+- Color picker completo (hoje: campo hex validado + seletores pré-definidos).
 
 ## 11. Arquivos modificados/criados
 

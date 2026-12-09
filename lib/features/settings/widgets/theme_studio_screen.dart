@@ -14,12 +14,17 @@ import 'theme_studio_preview.dart';
 
 /// Desky Theme Studio: full-screen visual theme editor.
 ///
-/// Layout: top bar (metadata + actions), central mini-Desky preview built
-/// from real shell components over the draft wallpaper, and a contextual
-/// right panel that follows the selected component.
+/// [initialResources] opens an existing v2 theme with its bytes hydrated.
+/// Both spec and resources remain isolated from the active theme until Apply.
 class ThemeStudioScreen extends ConsumerStatefulWidget {
-  const ThemeStudioScreen({super.key, required this.initialSpec});
+  const ThemeStudioScreen({
+    super.key,
+    required this.initialSpec,
+    this.initialResources = const <String, List<int>>{},
+  });
+
   final ThemeSpec initialSpec;
+  final Map<String, List<int>> initialResources;
 
   @override
   ConsumerState<ThemeStudioScreen> createState() => _ThemeStudioScreenState();
@@ -32,9 +37,10 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = ThemeStudioController(initial: widget.initialSpec);
-    // The screen owns the controller and rebuilds itself on every change;
-    // descendants receive it through the nested provider scope below.
+    _controller = ThemeStudioController(
+      initial: widget.initialSpec,
+      initialResources: widget.initialResources,
+    );
     _removeStateListener = _controller.addListener(_onStateChanged);
   }
 
@@ -45,15 +51,14 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
   @override
   void dispose() {
     _removeStateListener();
-    // The nested autoDispose provider owns the controller lifecycle and
-    // disposes it when the scope unmounts; disposing here too would throw.
+    // The nested autoDispose provider owns the controller lifecycle.
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = _controller.view;
-    final draft = state.draft;
+    final draft = state.spec;
     return ProviderScope(
       overrides: [
         themeStudioDraftProvider.overrideWith((ref) => _controller),
@@ -62,35 +67,48 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
         appBar: AppBar(
           title: const Text('Desky Theme Studio'),
           actions: [
+            if (state.busy)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                child: Center(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ),
             IconButton(
               icon: const Icon(Icons.undo),
               tooltip: 'Desfazer',
-              onPressed: state.canUndo ? () => _controller.undo() : null,
+              onPressed: state.canUndo && !state.busy ? _controller.undo : null,
             ),
             IconButton(
               icon: const Icon(Icons.redo),
               tooltip: 'Refazer',
-              onPressed: state.canRedo ? () => _controller.redo() : null,
+              onPressed: state.canRedo && !state.busy ? _controller.redo : null,
             ),
             const SizedBox(width: 8),
             FilledButton(
-              onPressed: state.dirty ? () => _save(context) : null,
+              onPressed:
+                  state.dirty && !state.busy ? () => _save(context) : null,
               child: const Text('Salvar'),
             ),
             const SizedBox(width: 8),
             OutlinedButton(
-              onPressed: () => _apply(context),
+              onPressed: state.busy ? null : () => _apply(context),
               child: const Text('Aplicar'),
             ),
             const SizedBox(width: 8),
             TextButton(
-              onPressed: () => _export(context),
+              onPressed: state.busy ? null : () => _export(context),
               child: const Text('Exportar .dky'),
             ),
             IconButton(
               icon: const Icon(Icons.close),
               tooltip: 'Sair do editor',
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed:
+                  state.busy ? null : () => Navigator.of(context).maybePop(),
             ),
             const SizedBox(width: 12),
           ],
@@ -111,26 +129,35 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
                       label: 'Nome do tema',
                       initial: draft.name,
                       width: 180,
+                      enabled: !state.busy,
+                      group: 'metadata:name',
                       onCommit: (value) => _controller.mutate(
                         (spec) => spec.copyWith(name: value),
+                        group: 'metadata:name',
                       ),
                     ),
                     _MetadataField(
                       label: 'Autor',
                       initial: draft.author,
                       width: 140,
+                      enabled: !state.busy,
+                      group: 'metadata:author',
                       onCommit: (value) => _controller.mutate(
                         (spec) => spec.copyWith(author: value),
+                        group: 'metadata:author',
                       ),
                     ),
-                    Text('Base: ${draft.basePresetId}',
-                        style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      'Base: ${draft.basePresetId}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     if (state.dirty)
                       Text(
-                        'Nao salvo',
+                        'Não salvo',
                         style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                            fontSize: 12),
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 12,
+                        ),
                       ),
                   ],
                 ),
@@ -145,13 +172,17 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: const ThemeStudioPreview(
-                            screenId: ThemeComponentIds.screenTimer),
+                          screenId: ThemeComponentIds.screenTimer,
+                        ),
                       ),
                     ),
                   ),
                   SizedBox(
                     width: 340,
-                    child: _ContextualPanel(state: state),
+                    child: AbsorbPointer(
+                      absorbing: state.busy,
+                      child: _ContextualPanel(state: state),
+                    ),
                   ),
                 ],
               ),
@@ -164,20 +195,29 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
 
   Future<void> _save(BuildContext context) async {
     final store = ref.read(customThemeStoreProvider);
-    final draft = _controller.draft;
-    final resources = ref.read(studioResourcesProvider);
+    final revision = _controller.revision;
+    var savedName = _controller.spec.name;
     try {
-      await store.installSpec(draft, assets: resources);
-      _controller.markSaved();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Tema salvo: ${draft.name}')),
-        );
-      }
+      final ran = await _controller.runExclusive((snapshot) async {
+        savedName = snapshot.spec.name;
+        await store.installSpec(snapshot.spec, assets: snapshot.resources);
+      });
+      if (!ran) return;
+      final saved = _controller.markSaved(expectedRevision: revision);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            saved
+                ? 'Tema salvo: $savedName'
+                : 'Revisão salva; alterações recentes continuam pendentes.',
+          ),
+        ),
+      );
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao salvar: ${error.toString()}')),
+          SnackBar(content: Text('Erro ao salvar: $error')),
         );
       }
     }
@@ -185,21 +225,39 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
 
   Future<void> _apply(BuildContext context) async {
     final store = ref.read(customThemeStoreProvider);
-    final draft = _controller.draft;
-    final resources = ref.read(studioResourcesProvider);
+    final themeNotifier = ref.read(themeNotifierProvider.notifier);
+    final revision = _controller.revision;
+    var applied = false;
     try {
-      await store.installSpec(draft, assets: resources);
-      // The v2-aware load() returns the legacy view with real asset bytes,
-      // so image/video wallpapers and fonts render through the v1 pipeline.
-      final legacy = await store.load(draft.id);
-      if (legacy != null) {
-        await ref.read(themeNotifierProvider.notifier).setCustomTheme(legacy);
-      }
-      _controller.markSaved();
+      final ran = await _controller.runExclusive((snapshot) async {
+        await store.installSpec(snapshot.spec, assets: snapshot.resources);
+        if (!_controller.isCurrentRevision(revision)) return;
+        final legacy = await store.load(snapshot.spec.id);
+        if (legacy == null) {
+          throw StateError('Tema instalado não pôde ser carregado.');
+        }
+        if (!_controller.isCurrentRevision(revision)) return;
+        await themeNotifier.setCustomTheme(legacy);
+        applied = true;
+      });
+      if (!ran) return;
+      final saved = _controller.markSaved(expectedRevision: revision);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            applied
+                ? (saved
+                    ? 'Tema aplicado.'
+                    : 'Revisão aplicada; alterações recentes continuam pendentes.')
+                : 'O rascunho mudou; a revisão anterior não foi aplicada.',
+          ),
+        ),
+      );
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao aplicar: ${error.toString()}')),
+          SnackBar(content: Text('Erro ao aplicar: $error')),
         );
       }
     }
@@ -207,23 +265,35 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
 
   Future<void> _export(BuildContext context) async {
     final store = ref.read(customThemeStoreProvider);
-    final draft = _controller.draft;
-    final destination = await FilePicker.saveFile(
-      dialogTitle: 'Exportar tema',
-      fileName: '${draft.name}.dky',
-    );
-    if (destination == null) return;
+    var exported = false;
     try {
-      await store.exportSpec(draft.id, destination);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pacote .dky exportado')),
+      final ran = await _controller.runExclusive((snapshot) async {
+        final safeName =
+            snapshot.spec.name.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+        final destination = await FilePicker.saveFile(
+          dialogTitle: 'Exportar tema',
+          fileName: '$safeName.dky',
         );
-      }
+        if (destination == null ||
+            destination.isEmpty ||
+            !_controller.mounted) {
+          return;
+        }
+        await store.exportSpecDraft(
+          snapshot.spec,
+          destination,
+          assets: snapshot.resources,
+        );
+        exported = true;
+      });
+      if (!ran || !exported || !context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pacote .dky exportado')),
+      );
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao exportar: ${error.toString()}')),
+          SnackBar(content: Text('Erro ao exportar: $error')),
         );
       }
     }
@@ -231,25 +301,60 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
 }
 
 /// Compact metadata fields shown inline in the top bar.
-class _MetadataField extends StatefulWidget {
-  const _MetadataField(
-      {required this.label,
-      required this.initial,
-      required this.onCommit,
-      this.width = 140});
+class _MetadataField extends ConsumerStatefulWidget {
+  const _MetadataField({
+    required this.label,
+    required this.initial,
+    required this.onCommit,
+    required this.group,
+    required this.enabled,
+    this.width = 140,
+  });
+
   final String label;
   final String initial;
   final ValueChanged<String> onCommit;
+  final String group;
+  final bool enabled;
   final double width;
+
   @override
-  State<_MetadataField> createState() => _MetadataFieldState();
+  ConsumerState<_MetadataField> createState() => _MetadataFieldState();
 }
 
-class _MetadataFieldState extends State<_MetadataField> {
+class _MetadataFieldState extends ConsumerState<_MetadataField> {
   late final TextEditingController _controller =
       TextEditingController(text: widget.initial);
+  late final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(() {
+      final controller = ref.read(themeStudioDraftProvider.notifier);
+      if (_focusNode.hasFocus) {
+        controller.beginGroup(widget.group);
+      } else {
+        controller.endGroup();
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _MetadataField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initial != oldWidget.initial &&
+        _controller.text != widget.initial) {
+      _controller.value = TextEditingValue(
+        text: widget.initial,
+        selection: TextSelection.collapsed(offset: widget.initial.length),
+      );
+    }
+  }
+
   @override
   void dispose() {
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -260,6 +365,8 @@ class _MetadataFieldState extends State<_MetadataField> {
       width: widget.width,
       child: TextField(
         controller: _controller,
+        focusNode: _focusNode,
+        enabled: widget.enabled,
         decoration: InputDecoration(labelText: widget.label, isDense: true),
         onSubmitted: widget.onCommit,
         onChanged: widget.onCommit,
@@ -288,16 +395,16 @@ class _ContextualPanel extends ConsumerWidget {
         body = const SurfaceEditor(surfaceId: ThemeSurfaceIds.topBar);
         break;
       case ThemeComponentIds.timerDigits:
-        title = 'Cronometro (tipografia)';
+        title = 'Cronômetro (tipografia)';
         body = const _TimerTypographyEditor();
         break;
       case ThemeComponentIds.timerStartButton:
-        title = 'Botao INICIAR';
+        title = 'Botão INICIAR';
         body = const SurfaceEditor(surfaceId: ThemeSurfaceIds.cards);
         break;
       case ThemeComponentIds.backgroundWallpaper:
         title = 'Fundo e wallpaper';
-        body = WallpaperEditor(screenId: ThemeComponentIds.screenTimer);
+        body = const WallpaperEditor(screenId: ThemeComponentIds.screenTimer);
         break;
       default:
         title = 'Componentes e recursos';
@@ -320,23 +427,23 @@ class _ContextualPanel extends ConsumerWidget {
   }
 }
 
-/// Resource manager (v1): lists every imported asset with size and
-/// usage, and removes both the bytes and any spec references.
+/// Lists imported bytes and their actual global/per-screen usage.
 class _ResourcesPanel extends ConsumerWidget {
   const _ResourcesPanel();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final resources = ref.watch(studioResourcesProvider);
-    final draft = ref.watch(themeStudioDraftProvider).draft;
-    final entries = resources.entries.toList(growable: false);
+    final draft = ref.watch(themeStudioDraftProvider).spec;
+    final entries = resources.entries.toList(growable: false)
+      ..sort((a, b) => a.key.compareTo(b.key));
     if (entries.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(16),
         child: Text(
-          'Clique em um componente da previa para editar suas '
-          'propriedades, ou importe imagens/videos no painel de Fundo '
-          'e fontes no painel do Cronometro.',
+          'Clique em um componente da prévia para editar suas '
+          'propriedades, ou importe imagens/vídeos no painel de Fundo '
+          'e fontes no painel do Cronômetro.',
         ),
       );
     }
@@ -353,15 +460,21 @@ class _ResourcesPanel extends ConsumerWidget {
                       ? Icons.movie
                       : Icons.image,
             ),
-            title: Text(entry.key,
-                style: const TextStyle(fontSize: 12),
-                overflow: TextOverflow.ellipsis),
-            subtitle: Text(_usageLabel(draft, entry),
-                style: const TextStyle(fontSize: 11)),
+            title: Text(
+              entry.key,
+              style: const TextStyle(fontSize: 12),
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              _usageLabel(draft, entry),
+              style: const TextStyle(fontSize: 11),
+            ),
             trailing: IconButton(
               icon: const Icon(Icons.delete_outline, size: 18),
               tooltip: 'Remover recurso',
-              onPressed: () => _remove(ref, entry.key),
+              onPressed: () => ref
+                  .read(themeStudioDraftProvider.notifier)
+                  .removeResource(entry.key),
             ),
           ),
       ],
@@ -370,212 +483,178 @@ class _ResourcesPanel extends ConsumerWidget {
 
   String _usageLabel(ThemeSpec draft, MapEntry<String, Uint8List> entry) {
     final size = '${(entry.value.length / 1024).toStringAsFixed(0)} KB';
-    final usedAsWallpaper = draft.wallpaper.assetId == entry.key ||
-        draft.wallpaper.perScreen.values
-            .any((wallpaper) => wallpaper.assetId == entry.key);
-    final usedAsFont =
-        draft.typography.values.any((style) => style.fontAssetId == entry.key);
-    final usage = usedAsWallpaper || usedAsFont ? 'em uso' : 'nao utilizado';
+    final usage =
+        studioSpecUsesResource(draft, entry.key) ? 'em uso' : 'não utilizado';
     return '$size · $usage';
-  }
-
-  void _remove(WidgetRef ref, String assetId) {
-    ref.read(studioResourcesProvider.notifier).state = {
-      for (final entry in ref.read(studioResourcesProvider).entries)
-        if (entry.key != assetId) entry.key: entry.value,
-    };
-    ref.read(themeStudioDraftProvider.notifier).mutate((spec) {
-      var wallpaper = spec.wallpaper;
-      if (wallpaper.assetId == assetId) {
-        wallpaper = const ThemeWallpaper(kind: 'color', color: '#000000');
-      }
-      final typography = Map.of(spec.typography);
-      for (final role in typography.keys.toList()) {
-        final style = typography[role]!;
-        if (style.fontAssetId == assetId) {
-          typography[role] = TextStyleSpec(
-            weight: style.weight,
-            size: style.size,
-            letterSpacing: style.letterSpacing,
-            height: style.height,
-            color: style.color,
-            opacity: style.opacity,
-            outline: style.outline,
-            shadow: style.shadow,
-            glow: style.glow,
-          );
-        }
-      }
-      return ThemeSpec(
-        id: spec.id,
-        name: spec.name,
-        author: spec.author,
-        description: spec.description,
-        version: spec.version,
-        basePresetId: spec.basePresetId,
-        palette: spec.palette,
-        typography: typography,
-        wallpaper: wallpaper,
-        surfaces: spec.surfaces,
-        overrides: spec.overrides,
-        screenOverrides: spec.screenOverrides,
-      );
-    });
   }
 }
 
-/// Edits the timer typography role of the draft (color, size, outline).
+/// Edits the timer typography role of the draft (font, color, size, outline).
 class _TimerTypographyEditor extends ConsumerWidget {
   const _TimerTypographyEditor();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final draft = ref.watch(themeStudioDraftProvider).draft;
-    final spec =
-        draft.typography[TypographyRole.timer] ?? const TextStyleSpec();
+    final spec = ref
+            .watch(themeStudioDraftProvider)
+            .spec
+            .typography[TypographyRole.timer] ??
+        const TextStyleSpec();
     return ListView(
       shrinkWrap: true,
       children: [
         OutlinedButton.icon(
           icon: const Icon(Icons.text_fields),
           label: const Text('Importar fonte (TTF/OTF)'),
-          onPressed: () async {
-            final picked = await FilePicker.pickFiles(
-              type: FileType.custom,
-              allowedExtensions: ['ttf', 'otf'],
-              withData: true,
-            );
-            if (picked == null || picked.files.isEmpty) return;
-            final file = picked.files.single;
-            final bytes = file.bytes;
-            if (bytes == null || bytes.isEmpty) return;
-            final safeName =
-                file.name.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
-            const assetId = 'assets/fonts/';
-            final fontAssetId = assetId + safeName;
-            ref.read(studioResourcesProvider.notifier).state = {
-              ...ref.read(studioResourcesProvider),
-              fontAssetId: Uint8List.fromList(bytes),
-            };
-            ref.read(themeStudioDraftProvider.notifier).mutate(
-                  (s) => _withTimer(
-                    s,
-                    TextStyleSpec(
-                      fontAssetId: fontAssetId,
-                      weight: spec.weight,
-                      size: spec.size,
-                      letterSpacing: spec.letterSpacing,
-                      height: spec.height,
-                      color: spec.color,
-                      opacity: spec.opacity,
-                      outline: spec.outline,
-                      shadow: spec.shadow,
-                      glow: spec.glow,
-                    ),
-                  ),
-                );
-          },
+          onPressed: () => _importFont(ref),
         ),
-        if (spec.fontAssetId != null)
+        if (spec.fontAssetId != null) ...[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text('Fonte: ${spec.fontAssetId}',
-                style: Theme.of(context).textTheme.bodySmall),
+            child: Text(
+              'Fonte: ${spec.fontAssetId}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
-        _hexField(ref, 'Cor dos numeros', spec.color, (hex) {
-          ref.read(themeStudioDraftProvider.notifier).mutate(
-                (s) => _withTimer(
-                    s,
-                    TextStyleSpec(
-                        fontAssetId: spec.fontAssetId,
-                        weight: spec.weight,
-                        size: spec.size,
-                        letterSpacing: spec.letterSpacing,
-                        height: spec.height,
-                        color: hex,
-                        opacity: spec.opacity,
-                        outline: spec.outline,
-                        shadow: spec.shadow,
-                        glow: spec.glow)),
-              );
-        }),
-        _sliderField(ref, 'Tamanho', spec.size ?? 64, 400, (v) {
-          ref.read(themeStudioDraftProvider.notifier).mutate(
-                (s) => _withTimer(
-                    s,
-                    TextStyleSpec(
-                        fontAssetId: spec.fontAssetId,
-                        weight: spec.weight,
-                        size: v,
-                        letterSpacing: spec.letterSpacing,
-                        height: spec.height,
-                        color: spec.color,
-                        opacity: spec.opacity,
-                        outline: spec.outline,
-                        shadow: spec.shadow,
-                        glow: spec.glow)),
-              );
-        }),
+          TextButton.icon(
+            onPressed: () => ref
+                .read(themeStudioDraftProvider.notifier)
+                .removeResource(spec.fontAssetId!),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Remover fonte'),
+          ),
+        ],
+        StudioColorField(
+          label: 'Cor dos números',
+          value: spec.color,
+          onChanged: (hex) => _patchTimer(
+            ref,
+            (current) => _copyTextStyle(current, color: hex),
+          ),
+        ),
+        StudioSlider(
+          label: 'Tamanho',
+          value: spec.size ?? 64,
+          max: 400,
+          group: 'timer:size',
+          onChanged: (value) => _patchTimer(
+            ref,
+            (current) => _copyTextStyle(current, size: value),
+            group: 'timer:size',
+          ),
+        ),
+        StudioSlider(
+          label: 'Opacidade dos números',
+          value: spec.opacity ?? 1,
+          max: 1,
+          group: 'timer:opacity',
+          onChanged: (value) => _patchTimer(
+            ref,
+            (current) => _copyTextStyle(current, opacity: value),
+            group: 'timer:opacity',
+          ),
+        ),
         SwitchListTile(
-          title: const Text('Contorno dos numeros'),
+          title: const Text('Contorno dos números'),
           value: spec.outline?.enabled ?? false,
-          onChanged: (enabled) {
-            final outline = TextOutlineSpec(
-              enabled: enabled,
-              color: spec.outline?.color ?? '#000000',
-              width: spec.outline?.width ?? 2,
-              opacity: spec.outline?.opacity ?? 0.9,
-            );
-            ref.read(themeStudioDraftProvider.notifier).mutate(
-                  (s) => _withTimer(
-                      s,
-                      TextStyleSpec(
-                          fontAssetId: spec.fontAssetId,
-                          weight: spec.weight,
-                          size: spec.size,
-                          letterSpacing: spec.letterSpacing,
-                          height: spec.height,
-                          color: spec.color,
-                          opacity: spec.opacity,
-                          outline: outline,
-                          shadow: spec.shadow,
-                          glow: spec.glow)),
-                );
-          },
+          onChanged: (enabled) => _patchTimer(
+            ref,
+            (current) => _copyTextStyle(
+              current,
+              outline: TextOutlineSpec(
+                enabled: enabled,
+                color: current.outline?.color ?? '#000000',
+                width: current.outline?.width ?? 2,
+                opacity: current.outline?.opacity ?? 0.9,
+              ),
+            ),
+          ),
         ),
         if (spec.outline?.enabled ?? false) ...[
-          _hexField(ref, 'Cor do contorno', spec.outline!.color, (hex) {
-            final outline = TextOutlineSpec(
-              enabled: true,
-              color: hex,
-              width: spec.outline!.width,
-              opacity: spec.outline!.opacity,
-            );
-            ref.read(themeStudioDraftProvider.notifier).mutate(
-                  (s) => _withTimer(
-                      s,
-                      TextStyleSpec(
-                          fontAssetId: spec.fontAssetId,
-                          weight: spec.weight,
-                          size: spec.size,
-                          letterSpacing: spec.letterSpacing,
-                          height: spec.height,
-                          color: spec.color,
-                          opacity: spec.opacity,
-                          outline: outline,
-                          shadow: spec.shadow,
-                          glow: spec.glow)),
-                );
-          }),
+          StudioColorField(
+            label: 'Cor do contorno',
+            value: spec.outline!.color,
+            onChanged: (hex) => _patchTimer(
+              ref,
+              (current) => _copyTextStyle(
+                current,
+                outline: TextOutlineSpec(
+                  enabled: true,
+                  color: hex,
+                  width: current.outline!.width,
+                  opacity: current.outline!.opacity,
+                ),
+              ),
+            ),
+          ),
+          StudioSlider(
+            label: 'Espessura do contorno',
+            value: spec.outline!.width,
+            max: 24,
+            group: 'timer:outlineWidth',
+            onChanged: (value) => _patchTimer(
+              ref,
+              (current) => _copyTextStyle(
+                current,
+                outline: TextOutlineSpec(
+                  enabled: true,
+                  color: current.outline!.color,
+                  width: value,
+                  opacity: current.outline!.opacity,
+                ),
+              ),
+              group: 'timer:outlineWidth',
+            ),
+          ),
         ],
       ],
     );
   }
+
+  Future<void> _importFont(WidgetRef ref) async {
+    final controller = ref.read(themeStudioDraftProvider.notifier);
+    await controller.runExclusive((_) async {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['ttf', 'otf'],
+        withData: true,
+      );
+      if (picked == null || picked.files.isEmpty || !controller.mounted) return;
+      final file = picked.files.single;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) return;
+      final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
+      final fontAssetId = 'assets/fonts/$safeName';
+      controller.putResource(
+        fontAssetId,
+        Uint8List.fromList(bytes),
+        updateSpec: (spec) => _patchTimerSpec(
+          spec,
+          (current) => _copyTextStyle(current, fontAssetId: fontAssetId),
+        ),
+      );
+    });
+  }
+
+  void _patchTimer(
+    WidgetRef ref,
+    TextStyleSpec Function(TextStyleSpec current) update, {
+    String? group,
+  }) {
+    ref.read(themeStudioDraftProvider.notifier).mutate(
+          (spec) => _patchTimerSpec(spec, update),
+          group: group,
+        );
+  }
 }
 
-ThemeSpec _withTimer(ThemeSpec spec, TextStyleSpec timer) {
+ThemeSpec _patchTimerSpec(
+  ThemeSpec spec,
+  TextStyleSpec Function(TextStyleSpec current) update,
+) {
   final typography = Map.of(spec.typography);
-  typography[TypographyRole.timer] = timer;
+  final current = typography[TypographyRole.timer] ?? const TextStyleSpec();
+  typography[TypographyRole.timer] = update(current);
   return ThemeSpec(
     id: spec.id,
     name: spec.name,
@@ -592,38 +671,29 @@ ThemeSpec _withTimer(ThemeSpec spec, TextStyleSpec timer) {
   );
 }
 
-Widget _hexField(WidgetRef ref, String label, String? value,
-    ValueChanged<String> onChanged) {
-  final controller = TextEditingController(text: value ?? '');
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: TextField(
-      controller: controller,
-      decoration: InputDecoration(labelText: label, hintText: '#RRGGBB'),
-      onChanged: (text) {
-        final match = RegExp(r'^#?[0-9A-Fa-f]{6}$').firstMatch(text.trim());
-        if (match != null) {
-          final hex = text.trim();
-          final normalized =
-              (hex.startsWith('#') ? hex.substring(1) : hex).toUpperCase();
-          onChanged('#$normalized');
-        }
-      },
-    ),
-  );
-}
-
-Widget _sliderField(WidgetRef ref, String label, double value, double max,
-    ValueChanged<double> onChanged) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label, style: const TextStyle(fontSize: 12)),
-      Slider(
-        value: value.clamp(0.0, max),
-        max: max,
-        onChanged: onChanged,
-      ),
-    ],
+TextStyleSpec _copyTextStyle(
+  TextStyleSpec style, {
+  String? fontAssetId,
+  int? weight,
+  double? size,
+  double? letterSpacing,
+  double? height,
+  String? color,
+  double? opacity,
+  TextOutlineSpec? outline,
+  TextShadowSpec? shadow,
+  TextGlowSpec? glow,
+}) {
+  return TextStyleSpec(
+    fontAssetId: fontAssetId ?? style.fontAssetId,
+    weight: weight ?? style.weight,
+    size: size ?? style.size,
+    letterSpacing: letterSpacing ?? style.letterSpacing,
+    height: height ?? style.height,
+    color: color ?? style.color,
+    opacity: opacity ?? style.opacity,
+    outline: outline ?? style.outline,
+    shadow: shadow ?? style.shadow,
+    glow: glow ?? style.glow,
   );
 }

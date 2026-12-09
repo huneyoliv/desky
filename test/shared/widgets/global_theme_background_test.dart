@@ -107,7 +107,7 @@ class _FakeVideoBackend implements TimerVideoBackend {
   Future<void> dispose() async {}
 
   @override
-  Widget build(BuildContext context) =>
+  Widget build(BuildContext context, {BoxFit fit = BoxFit.cover}) =>
       const ColoredBox(color: Color(0xFF123456));
 }
 
@@ -242,7 +242,9 @@ void main() {
         navigation: CustomThemeNavigation.transparent,
         assets: [
           CustomThemeAsset(
-              path: 'assets/wallpaper.mp4', bytes: const [0, 0, 0, 24]),
+              path: 'assets/wallpaper.mp4', bytes: const [
+                0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32,
+              ]),
         ],
       );
       await store.installTheme(theme);
