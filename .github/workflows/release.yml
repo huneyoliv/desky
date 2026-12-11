@@ -56,6 +56,28 @@ jobs:
         with:
           lfs: true
 
+      # The action unpacks the SDK through its bash setup script. When the
+      # runner cache for a brand-new stable release is cold it has to download
+      # and extract, and `unzip` is not on the current windows-latest image:
+      # setup.sh died with "unzip: command not found" (exit 127) and took the
+      # whole release down with it. Guarantee it before the action runs.
+      - name: Provide unzip for the Flutter setup
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "$env:ProgramFiles\Git\usr\bin\unzip.exe",
+            "$env:ProgramFiles\Git\mingw64\bin\unzip.exe",
+            "C:\ProgramData\chocolatey\bin\unzip.exe"
+          ) | Where-Object { Test-Path $_ }
+          if ($candidates.Count -eq 0) {
+            choco install unzip -y --no-progress
+            $candidates = @("C:\ProgramData\chocolatey\bin\unzip.exe") |
+              Where-Object { Test-Path $_ }
+          }
+          if ($candidates.Count -eq 0) { throw 'unzip is not available' }
+          Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $candidates[0])
+          Write-Host "using unzip at $($candidates[0])"
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
