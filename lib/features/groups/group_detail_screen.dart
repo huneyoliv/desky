@@ -19,6 +19,7 @@ import '../../data/models/sticker_model.dart';
 import '../../shared/widgets/studicon_avatar.dart';
 import '../../core/cdn/cdn_resolver.dart';
 import '../auth/auth_notifier.dart';
+import '../timer/timer_notifier.dart';
 
 final groupRepositoryProvider = Provider<GroupRepository>((ref) {
   return GroupRepository();
@@ -456,6 +457,19 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
 
   @override
   Widget build(BuildContext context) {
+    // When your own session ends, pull the group data at once instead of
+    // waiting for the next 30-second poll, so the server row (and the ranking
+    // totals other screens read) catch up with the stop right away.
+    ref.listen<bool>(
+      timerNotifierProvider.select((state) => state.isRunning),
+      (previous, next) {
+        if (previous == true && next == false && mounted) {
+          _loadMembersSilently();
+          _loadGroupRanksSilently();
+        }
+      },
+    );
+
     final studyingMembers = _members.where((m) => m.isStudying && !m.isPaused).toList();
     final todayTotalMs = _members.fold<int>(0, (sum, m) => sum + m.studyMs);
     final activeUser = ref.watch(authStateProvider).user;
@@ -1014,11 +1028,24 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
   }
 
   Widget _buildMemberCard(GroupMemberModel member, AppTranslation t) {
-    final isActivelyStudying = member.isStudying && !member.isPaused;
+    // The member list is polled every 30 seconds, so right after stopping the
+    // timer the server row can still read "studying" and keep counting. On your
+    // own card the local timer is the authority, which flips the status and
+    // stops the counter immediately.
+    final currentUserId = ref.watch(authStateProvider).user?.id;
+    final timerState = ref.watch(timerNotifierProvider);
+    final isMe = currentUserId != null && member.userId == currentUserId;
+
+    final isStudying = isMe ? timerState.isRunning : member.isStudying;
+    final isPaused = isMe ? timerState.isPaused : member.isPaused;
+    final sessionStartedAt =
+        isMe ? timerState.sessionStartAt : member.sessionStartedAt;
+
+    final isActivelyStudying = isStudying && !isPaused;
     final StudiconPose pose;
     if (isActivelyStudying) {
       pose = member.studyMs > 7200000 ? StudiconPose.ignite1 : StudiconPose.sweat1;
-    } else if (member.isPaused) {
+    } else if (isPaused) {
       pose = StudiconPose.smoke1;
     } else {
       pose = StudiconPose.normal1;
@@ -1085,13 +1112,16 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
           ),
           const SizedBox(height: 4),
           if (isActivelyStudying)
-            // Ticks locally from `dl.st` once per second, without any request,
-            // so the row no longer freezes between the 30-second polls. Falls
-            // back to the static label when the API sent no usable start.
+            // Ticks locally from the session start once per second, without any
+            // request, so the row no longer freezes between the 30-second polls.
+            // The accumulated total is the base, so a new session continues the
+            // day's study time instead of restarting at zero. Falls back to the
+            // static label when the API sent no usable start.
             MemberLiveTimer(
-              isStudying: member.isStudying,
-              isPaused: member.isPaused,
-              sessionStartedAt: member.sessionStartedAt,
+              isStudying: isStudying,
+              isPaused: isPaused,
+              sessionStartedAt: sessionStartedAt,
+              baseMs: member.studyMs,
               activePrefix: t.tr("studying", fallback: "Estudando"),
               staticLabel:
                   '${t.tr("studying", fallback: "Estudando")} (${_formatMs(member.studyMs)})',
@@ -1102,12 +1132,12 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
             )
           else
             Text(
-              member.isPaused
+              isPaused
                   ? '${t.tr("paused", fallback: "Pausado")} (${_formatMs(member.studyMs)})'
                   : '${t.tr("resting", fallback: "Resting")} (${_formatMs(member.studyMs)})',
               style: TextStyle(
                 fontSize: 12,
-                color: member.isPaused ? AppColors.warning : context.appTextMuted,
+                color: isPaused ? AppColors.warning : context.appTextMuted,
               ),
             ),
           if (!isActivelyStudying) ...[

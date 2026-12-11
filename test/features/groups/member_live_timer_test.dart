@@ -9,6 +9,7 @@ Future<void> _pump(
   required DateTime? sessionStartedAt,
   required DateTime Function() now,
   String staticLabel = 'Estudando (1h30)',
+  int baseMs = 0,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -20,6 +21,7 @@ Future<void> _pump(
           activePrefix: 'Estudando',
           staticLabel: staticLabel,
           style: const TextStyle(fontSize: 12),
+          baseMs: baseMs,
           nowProvider: now,
         ),
       ),
@@ -61,6 +63,23 @@ void main() {
 
       expect(find.text('Estudando (02:30)'), findsOneWidget);
       expect(find.text('Estudando (1h30)'), findsNothing);
+    });
+
+    testWidgets('soma o acumulado: nova sessao nao reinicia em zero',
+        (tester) async {
+      // The API reports `dl.sm` for finished sessions only, so a member who
+      // studied 4h and started a new session must keep counting from 4h.
+      final start = DateTime(2026, 11, 18, 10, 0, 0);
+      await _pump(
+        tester,
+        isStudying: true,
+        isPaused: false,
+        sessionStartedAt: start,
+        now: () => start.add(const Duration(minutes: 5, seconds: 3)),
+        baseMs: const Duration(hours: 4).inMilliseconds,
+      );
+
+      expect(find.text('Estudando (4:05:03)'), findsOneWidget);
     });
 
     testWidgets('pausado: mostra o valor estatico e nao conta', (tester) async {

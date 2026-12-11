@@ -16,6 +16,24 @@ Add new entries below the appropriate heading.
 
 ## Fixed
 
+- Country-scoped screens no longer come back empty. The offline country list
+  shipped telephone calling codes instead of YPT's own ids (Portugal 351 rather
+  than 104, Japan 81 rather than 2, Korea 82 rather than 1, Canada 2 rather than
+  37, …; the United States' 1 even collided with South Korea). The ranking,
+  group-discovery and category endpoints answer HTTP 500 to those ids, so with a
+  saved country from that list the Daily/Weekly/Monthly rankings (and group
+  discovery and the category picker) rendered nothing, while Brazil and Spain
+  happened to work. The ids are correct now, and a saved wrong id is repaired by
+  country code on read, so existing installs recover without picking again.
+- Group member cards keep the accumulated study time. The row rendered only the
+  running session (`dl.st`), so starting a new session after studying four hours
+  put the member back at zero in the group. The accumulated total (`dl.sm`, which
+  the API reports for finished sessions) is now the base the live counter adds to.
+- Your own group card follows the local timer: stopping your session flips the
+  status and stops the counter immediately instead of waiting for the next
+  30-second poll that could keep showing you as studying, and the group data is
+  refreshed as soon as the session ends.
+
 - The 30 stats/error keys that lived only in the in-code fallback dictionary
   are now real locale entries — pt/en/es/ko/ja/zh-CN/zh-TW carry translations,
   and the other locales carry the English text they already displayed, so

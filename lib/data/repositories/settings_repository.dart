@@ -53,37 +53,97 @@ class SettingsRepository {
     startTime: '5 AM',
   );
 
+  /// YPT's own country id for each ISO code, taken from the live
+  /// `/category/countries` payload.
+  ///
+  /// These are **not** telephone calling codes. The offline list below used to
+  /// carry calling codes (Portugal 351, Japan 81, Korea 82, Spain 34, …), which
+  /// the ranking, group-discovery and category endpoints reject with HTTP 500.
+  /// A saved country with such an id left every country-scoped screen empty, so
+  /// [getSavedCountry] repairs it by code.
+  static const Map<String, int> canonicalCountryIdByCode = <String, int>{
+    'BR': 23,
+    'US': 12,
+    'KR': 1,
+    'JP': 2,
+    'CN': 7,
+    'GB': 15,
+    'PT': 104,
+    'ES': 16,
+    'FR': 14,
+    'DE': 17,
+    'IT': 18,
+    'CA': 37,
+    'MX': 49,
+    'AR': 52,
+    'CL': 62,
+    'CO': 60,
+    'PE': 50,
+    'AU': 11,
+    'IN': 8,
+    'ID': 34,
+    'VN': 5,
+    'PH': 44,
+    'TR': 22,
+    'RU': 6,
+    'SA': 58,
+    'AE': 57,
+    'EG': 55,
+    'ZA': 56,
+    'NG': 122,
+    'KZ': 53,
+  };
+
+  /// The country with the API's id for its code; unchanged when the code is not
+  /// in [canonicalCountryIdByCode] (a custom country keeps whatever it had).
+  static CountryModel withCanonicalCountryId(CountryModel country) {
+    final canonical = canonicalCountryIdByCode[country.code.toUpperCase()];
+    if (canonical == null || canonical == country.id) return country;
+    return CountryModel(
+      id: canonical,
+      name: country.name,
+      code: country.code,
+      timezone: country.timezone,
+      continent: country.continent,
+      gmtOffset: country.gmtOffset,
+      startGmt: country.startGmt,
+      endGmt: country.endGmt,
+      startTime: country.startTime,
+      multiCountries: country.multiCountries,
+    );
+  }
+
   static const List<CountryModel> defaultFallbackCountries = [
     CountryModel(id: 23, name: 'BRAZIL', code: 'BR', timezone: 'America/Sao_Paulo', continent: 'South America'),
-    CountryModel(id: 1, name: 'UNITED STATES', code: 'US', timezone: 'America/New_York', continent: 'North America'),
-    CountryModel(id: 82, name: 'SOUTH KOREA', code: 'KR', timezone: 'Asia/Seoul', continent: 'Asia'),
-    CountryModel(id: 81, name: 'JAPAN', code: 'JP', timezone: 'Asia/Tokyo', continent: 'Asia'),
-    CountryModel(id: 86, name: 'CHINA', code: 'CN', timezone: 'Asia/Shanghai', continent: 'Asia'),
-    CountryModel(id: 44, name: 'UNITED KINGDOM', code: 'GB', timezone: 'Europe/London', continent: 'Europe'),
-    CountryModel(id: 351, name: 'PORTUGAL', code: 'PT', timezone: 'Europe/Lisbon', continent: 'Europe'),
-    CountryModel(id: 34, name: 'SPAIN', code: 'ES', timezone: 'Europe/Madrid', continent: 'Europe'),
-    CountryModel(id: 33, name: 'FRANCE', code: 'FR', timezone: 'Europe/Paris', continent: 'Europe'),
-    CountryModel(id: 49, name: 'GERMANY', code: 'DE', timezone: 'Europe/Berlin', continent: 'Europe'),
-    CountryModel(id: 39, name: 'ITALY', code: 'IT', timezone: 'Europe/Rome', continent: 'Europe'),
-    CountryModel(id: 2, name: 'CANADA', code: 'CA', timezone: 'America/Toronto', continent: 'North America'),
-    CountryModel(id: 52, name: 'MEXICO', code: 'MX', timezone: 'America/Mexico_City', continent: 'North America'),
-    CountryModel(id: 54, name: 'ARGENTINA', code: 'AR', timezone: 'America/Argentina/Buenos_Aires', continent: 'South America'),
-    CountryModel(id: 56, name: 'CHILE', code: 'CL', timezone: 'America/Santiago', continent: 'South America'),
-    CountryModel(id: 57, name: 'COLOMBIA', code: 'CO', timezone: 'America/Bogota', continent: 'South America'),
-    CountryModel(id: 51, name: 'PERU', code: 'PE', timezone: 'America/Lima', continent: 'South America'),
-    CountryModel(id: 61, name: 'AUSTRALIA', code: 'AU', timezone: 'Australia/Sydney', continent: 'Oceania'),
-    CountryModel(id: 91, name: 'INDIA', code: 'IN', timezone: 'Asia/Kolkata', continent: 'Asia'),
-    CountryModel(id: 62, name: 'INDONESIA', code: 'ID', timezone: 'Asia/Jakarta', continent: 'Asia'),
-    CountryModel(id: 84, name: 'VIETNAM', code: 'VN', timezone: 'Asia/Ho_Chi_Minh', continent: 'Asia'),
-    CountryModel(id: 63, name: 'PHILIPPINES', code: 'PH', timezone: 'Asia/Manila', continent: 'Asia'),
-    CountryModel(id: 90, name: 'TURKEY', code: 'TR', timezone: 'Europe/Istanbul', continent: 'Europe'),
-    CountryModel(id: 7, name: 'RUSSIA', code: 'RU', timezone: 'Europe/Moscow', continent: 'Europe'),
-    CountryModel(id: 966, name: 'SAUDI ARABIA', code: 'SA', timezone: 'Asia/Riyadh', continent: 'Middle East'),
-    CountryModel(id: 971, name: 'UNITED ARAB EMIRATES', code: 'AE', timezone: 'Asia/Dubai', continent: 'Middle East'),
-    CountryModel(id: 20, name: 'EGYPT', code: 'EG', timezone: 'Africa/Cairo', continent: 'Africa'),
-    CountryModel(id: 27, name: 'SOUTH AFRICA', code: 'ZA', timezone: 'Africa/Johannesburg', continent: 'Africa'),
-    CountryModel(id: 234, name: 'NIGERIA', code: 'NG', timezone: 'Africa/Lagos', continent: 'Africa'),
-    CountryModel(id: 77, name: 'KAZAKHSTAN', code: 'KZ', timezone: 'Asia/Almaty', continent: 'Central Asia'),
+    CountryModel(id: 12, name: 'UNITED STATES', code: 'US', timezone: 'America/New_York', continent: 'North America'),
+    CountryModel(id: 1, name: 'SOUTH KOREA', code: 'KR', timezone: 'Asia/Seoul', continent: 'Asia'),
+    CountryModel(id: 2, name: 'JAPAN', code: 'JP', timezone: 'Asia/Tokyo', continent: 'Asia'),
+    CountryModel(id: 7, name: 'CHINA', code: 'CN', timezone: 'Asia/Shanghai', continent: 'Asia'),
+    CountryModel(id: 15, name: 'UNITED KINGDOM', code: 'GB', timezone: 'Europe/London', continent: 'Europe'),
+    CountryModel(id: 104, name: 'PORTUGAL', code: 'PT', timezone: 'Europe/Lisbon', continent: 'Europe'),
+    CountryModel(id: 16, name: 'SPAIN', code: 'ES', timezone: 'Europe/Madrid', continent: 'Europe'),
+    CountryModel(id: 14, name: 'FRANCE', code: 'FR', timezone: 'Europe/Paris', continent: 'Europe'),
+    CountryModel(id: 17, name: 'GERMANY', code: 'DE', timezone: 'Europe/Berlin', continent: 'Europe'),
+    CountryModel(id: 18, name: 'ITALY', code: 'IT', timezone: 'Europe/Rome', continent: 'Europe'),
+    CountryModel(id: 37, name: 'CANADA', code: 'CA', timezone: 'America/Toronto', continent: 'North America'),
+    CountryModel(id: 49, name: 'MEXICO', code: 'MX', timezone: 'America/Mexico_City', continent: 'North America'),
+    CountryModel(id: 52, name: 'ARGENTINA', code: 'AR', timezone: 'America/Argentina/Buenos_Aires', continent: 'South America'),
+    CountryModel(id: 62, name: 'CHILE', code: 'CL', timezone: 'America/Santiago', continent: 'South America'),
+    CountryModel(id: 60, name: 'COLOMBIA', code: 'CO', timezone: 'America/Bogota', continent: 'South America'),
+    CountryModel(id: 50, name: 'PERU', code: 'PE', timezone: 'America/Lima', continent: 'South America'),
+    CountryModel(id: 11, name: 'AUSTRALIA', code: 'AU', timezone: 'Australia/Sydney', continent: 'Oceania'),
+    CountryModel(id: 8, name: 'INDIA', code: 'IN', timezone: 'Asia/Kolkata', continent: 'Asia'),
+    CountryModel(id: 34, name: 'INDONESIA', code: 'ID', timezone: 'Asia/Jakarta', continent: 'Asia'),
+    CountryModel(id: 5, name: 'VIETNAM', code: 'VN', timezone: 'Asia/Ho_Chi_Minh', continent: 'Asia'),
+    CountryModel(id: 44, name: 'PHILIPPINES', code: 'PH', timezone: 'Asia/Manila', continent: 'Asia'),
+    CountryModel(id: 22, name: 'TURKEY', code: 'TR', timezone: 'Europe/Istanbul', continent: 'Europe'),
+    CountryModel(id: 6, name: 'RUSSIA', code: 'RU', timezone: 'Europe/Moscow', continent: 'Europe'),
+    CountryModel(id: 58, name: 'SAUDI ARABIA', code: 'SA', timezone: 'Asia/Riyadh', continent: 'Middle East'),
+    CountryModel(id: 57, name: 'UNITED ARAB EMIRATES', code: 'AE', timezone: 'Asia/Dubai', continent: 'Middle East'),
+    CountryModel(id: 55, name: 'EGYPT', code: 'EG', timezone: 'Africa/Cairo', continent: 'Africa'),
+    CountryModel(id: 56, name: 'SOUTH AFRICA', code: 'ZA', timezone: 'Africa/Johannesburg', continent: 'Africa'),
+    CountryModel(id: 122, name: 'NIGERIA', code: 'NG', timezone: 'Africa/Lagos', continent: 'Africa'),
+    CountryModel(id: 53, name: 'KAZAKHSTAN', code: 'KZ', timezone: 'Asia/Almaty', continent: 'Central Asia'),
   ];
 
   Future<List<CountryModel>> fetchCountries() async {
@@ -191,17 +251,28 @@ class SettingsRepository {
       final id = prefs.getInt(keyCountryId);
       if (id == null) return defaultCountry;
 
-      return CountryModel(
-        id: id,
+      final code = prefs.getString(keyCountryCode) ?? defaultCountry.code;
+      // Repair an id saved from the old calling-code list: a country-scoped
+      // request (rankings, group discovery, categories) answers HTTP 500 with
+      // it, which surfaced as empty screens. The code is authoritative.
+      final canonicalId = canonicalCountryIdByCode[code.toUpperCase()] ?? id;
+
+      final country = CountryModel(
+        id: canonicalId,
         name: prefs.getString(keyCountryName) ?? defaultCountry.name,
-        code: prefs.getString(keyCountryCode) ?? defaultCountry.code,
+        code: code,
         timezone: prefs.getString(keyTimezone) ?? defaultCountry.timezone,
         continent: '',
         gmtOffset: prefs.getDouble(keyGmtOffset) ??
-            (id == defaultCountry.id ? defaultCountry.gmtOffset : null),
+            (canonicalId == defaultCountry.id ? defaultCountry.gmtOffset : null),
         startTime: prefs.getString(keyStartTime) ??
-            (id == defaultCountry.id ? defaultCountry.startTime : null),
+            (canonicalId == defaultCountry.id ? defaultCountry.startTime : null),
       );
+
+      // Persist the migration once so every later read is already correct.
+      if (canonicalId != id) await saveCountry(country);
+
+      return country;
     } catch (_) {
       return defaultCountry;
     }
