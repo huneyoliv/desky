@@ -49,6 +49,7 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
   bool _isLoadingSeries = true;
   DateTime _calendarMonth = DateTime.now();
   Map<String, int> _calendarStudyMs = {};
+
   /// Daily totals for the same range as the subject series, used by the
   /// comparisons, the maxima and the cumulative card.
   Map<String, int> _rangeDailyMs = {};
@@ -58,10 +59,14 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
   bool _isLoadingCalendar = true;
   int _calendarRequest = 0;
   Map<String, List<int>> _hourlyLogs = {};
+
   /// Sessions of the visible range, used by the time-of-day cards.
   List<StudySession> _sessions = [];
   bool _isLoadingTimeOfDay = true;
   bool _isLoadingRanks = true;
+
+  /// True when the category board was empty and the region board is shown.
+  bool _ranksFellBackToRegion = false;
   bool _isLoadingStats = true;
 
   @override
@@ -70,7 +75,8 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
     _tabController = TabController(length: 4, vsync: this);
     final savedScope =
         ref.read(sharedPreferencesProvider)?.getString('rank_scope');
-    _rankScope = savedScope == 'region' ? _RankScope.region : _RankScope.category;
+    _rankScope =
+        savedScope == 'region' ? _RankScope.region : _RankScope.category;
     _loadRanks();
     _loadUserStats();
     _loadCalendarMonth();
@@ -99,25 +105,54 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
     // default showed a Brazilian board even for someone in another country.
     final countryId = ref.read(settingsNotifierProvider).selectedCountry.id;
 
-    final results = await Future.wait([
-      repo.fetchGlobalRanks(
+    var ranks = await repo.fetchGlobalRanks(
+      period: _selectedPeriod,
+      categoryId: effectiveCategoryId,
+      countryId: countryId,
+    );
+    var fellBackToRegion = false;
+    // An empty category board used to leave the whole tab blank even though the
+    // region has data — the oldest board was global, so that read as "rankings
+    // disappeared". Show the region board and say so instead of showing nothing.
+    if (ranks.isEmpty && effectiveCategoryId != 0) {
+      final regionRanks = await repo.fetchGlobalRanks(
         period: _selectedPeriod,
-        categoryId: effectiveCategoryId,
+        categoryId: 0,
         countryId: countryId,
-      ),
-      repo.fetchMyCategoryRank(
-        categoryId: effectiveCategoryId,
-        countryId: countryId,
-      ),
-    ]);
+      );
+      if (regionRanks.isNotEmpty) {
+        ranks = regionRanks;
+        fellBackToRegion = true;
+      }
+    }
+
+    final myRank = await repo.fetchMyCategoryRank(
+      categoryId: effectiveCategoryId,
+      countryId: countryId,
+    );
 
     if (mounted) {
       setState(() {
-        _ranks = results[0] as List<RankEntryModel>;
-        _myRank = results[1] as int?;
+        _ranks = ranks;
+        _myRank = myRank;
+        _ranksFellBackToRegion = fellBackToRegion;
         _isLoadingRanks = false;
       });
     }
+  }
+
+  /// Country and category the board was requested for, shown in the empty state
+  /// so an empty result is identifiable instead of looking like a dead screen.
+  String _rankScopeQueryLabel() {
+    final country = ref.read(settingsNotifierProvider).selectedCountry;
+    final parts = <String>[country.formattedName];
+    if (_rankScope == _RankScope.category) {
+      final category = ref.read(authStateProvider).user?.categoryName;
+      if (category != null && category.isNotEmpty) parts.add(category);
+    } else {
+      parts.add('Region');
+    }
+    return parts.join(' · ');
   }
 
   Future<void> _loadUserStats() async {
@@ -221,7 +256,8 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
     final now = DateTime.now();
     final byDay = await repo.fetchHourlyStudyMinutes(
       userId: user.id,
-      startDate: DateFormat('yyyy-MM-dd').format(now.subtract(const Duration(days: 29))),
+      startDate: DateFormat('yyyy-MM-dd')
+          .format(now.subtract(const Duration(days: 29))),
       endDate: DateFormat('yyyy-MM-dd').format(now),
     );
     if (mounted) setState(() => _hourlyLogs = byDay);
@@ -251,9 +287,8 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
     final (recordStart, recordEnd) = _recordBounds();
     final now = DateTime.now();
     final comparisonStart = DateTime(now.year, now.month - 1, 1);
-    final requestStart = recordStart.isBefore(comparisonStart)
-        ? recordStart
-        : comparisonStart;
+    final requestStart =
+        recordStart.isBefore(comparisonStart) ? recordStart : comparisonStart;
     final requestEnd = recordEnd.isAfter(now) ? recordEnd : now;
     final repo = ref.read(rankRepositoryProvider);
     final byDay = await repo.fetchDailyStudyMs(
@@ -397,8 +432,10 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              t.tr('analytics_stacked_bar_subject_name', fallback: 'Study time by subject'),
-              style: AppTextStyles.titleMedium.copyWith(color: context.appTextPrimary),
+              t.tr('analytics_stacked_bar_subject_name',
+                  fallback: 'Study time by subject'),
+              style: AppTextStyles.titleMedium
+                  .copyWith(color: context.appTextPrimary),
             ),
             const SizedBox(height: 10),
             // Period navigation: any week or month, including the past ones.
@@ -438,7 +475,8 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                   : !hasData
                       ? Center(
                           child: Text(
-                            t.tr('no_study_records', fallback: 'Nenhum registro de estudo'),
+                            t.tr('no_study_records',
+                                fallback: 'Nenhum registro de estudo'),
                             style: TextStyle(color: context.appTextSecondary),
                           ),
                         )
@@ -500,10 +538,11 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                 runSpacing: 6,
                 children: [
                   for (final subject in top)
-                    _seriesLegendItem(context, labelOf(subject), colorOf[subject]!),
-                  if (hasOthers)
                     _seriesLegendItem(
-                        context, t.tr('others', fallback: 'Others'), othersColor),
+                        context, labelOf(subject), colorOf[subject]!),
+                  if (hasOthers)
+                    _seriesLegendItem(context,
+                        t.tr('others', fallback: 'Others'), othersColor),
                 ],
               ),
             ],
@@ -543,11 +582,15 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
         final last = monday.subtract(const Duration(days: 7));
         return (last, last.add(const Duration(days: 6)));
       case _StatsRange.thisMonth:
-        return (DateTime(today.year, today.month, 1),
-            DateTime(today.year, today.month + 1, 0));
+        return (
+          DateTime(today.year, today.month, 1),
+          DateTime(today.year, today.month + 1, 0)
+        );
       case _StatsRange.lastMonth:
-        return (DateTime(today.year, today.month - 1, 1),
-            DateTime(today.year, today.month, 0));
+        return (
+          DateTime(today.year, today.month - 1, 1),
+          DateTime(today.year, today.month, 0)
+        );
     }
   }
 
@@ -607,7 +650,9 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
             alignment: Alignment.topRight,
             children: [
               StudiconAvatar(studiconId: member.studiconId, size: 70),
-              Image.asset(badgeImage, width: 28, height: 28,
+              Image.asset(badgeImage,
+                  width: 28,
+                  height: 28,
                   errorBuilder: (_, __, ___) => const Icon(Icons.emoji_events,
                       color: Colors.amber, size: 24)),
             ],
@@ -639,7 +684,8 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
             height: height,
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.2),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(12)),
               border: Border.all(color: color),
             ),
             child: Center(
@@ -665,9 +711,8 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
       context.appAccent,
     ];
 
-    final visibleSubjects = _subjectDistribution.entries
-        .where((entry) => entry.value > 0)
-        .toList();
+    final visibleSubjects =
+        _subjectDistribution.entries.where((entry) => entry.value > 0).toList();
     double totalSubjectHours = visibleSubjects.fold(
       0.0,
       (total, entry) => total + entry.value,
@@ -700,7 +745,9 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
     return Scaffold(
       backgroundColor: palette.background,
       appBar: AppBar(
-        title: Text(t.tr('ranks', fallback: 'Rankings & Estatísticas'), style: AppTextStyles.titleLarge.copyWith(color: context.appTextPrimary)),
+        title: Text(t.tr('ranks', fallback: 'Rankings & Estatísticas'),
+            style: AppTextStyles.titleLarge
+                .copyWith(color: context.appTextPrimary)),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: palette.primary,
@@ -722,82 +769,92 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
             children: [
               // Period Selector Bar & Scope Toggle
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 color: context.appSurface,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final controls = <Widget>[
-                    ChoiceChip(
-                      label: Text(t.tr('today', fallback: 'Hoje')),
-                      selected: _selectedPeriod == 'day',
-                      selectedColor: context.appPrimary,
-                      backgroundColor: context.appCard,
-                      labelStyle: TextStyle(
-                          color: _selectedPeriod == 'day' ? onPrimary : context.appTextMuted),
-                      onSelected: (_) {
-                        setState(() => _selectedPeriod = 'day');
-                        _loadRanks();
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: Text(t.tr('this_week', fallback: 'Esta Semana')),
-                      selected: _selectedPeriod == 'week',
-                      selectedColor: context.appPrimary,
-                      backgroundColor: context.appCard,
-                      labelStyle: TextStyle(
-                          color: _selectedPeriod == 'week' ? onPrimary : context.appTextMuted),
-                      onSelected: (_) {
-                        setState(() => _selectedPeriod = 'week');
-                        _loadRanks();
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: Text(t.tr('this_month', fallback: 'Este Mês')),
-                      selected: _selectedPeriod == 'month',
-                      selectedColor: context.appPrimary,
-                      backgroundColor: context.appCard,
-                      labelStyle: TextStyle(
-                          color: _selectedPeriod == 'month'
-                              ? onPrimary
-                              : context.appTextMuted),
-                      onSelected: (_) {
-                        setState(() => _selectedPeriod = 'month');
-                        _loadRanks();
-                      },
-                    ),
-                    if (constraints.maxWidth >= 720) const Spacer() else const SizedBox(width: 12),
-                    _ScopeToggle(
-                      scope: _rankScope,
-                      categoryName: ref.watch(authStateProvider).user?.categoryName ?? '',
-                      onChanged: (scope) {
-                        ref
-                            .read(sharedPreferencesProvider)
-                            ?.setString('rank_scope', scope.name);
-                        setState(() => _rankScope = scope);
-                        _loadRanks();
-                      },
-                    ),
-                    const SizedBox(width: 12),
-                    if (_myRank != null && _myRank! > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: context.appPrimary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: context.appPrimary),
-                        ),
-                        child: Text(
-                          '${t.tr("my_position", fallback: "Minha Posição")}: #$_myRank',
-                          style: TextStyle(
-                            color: context.appPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
+                      ChoiceChip(
+                        label: Text(t.tr('today', fallback: 'Hoje')),
+                        selected: _selectedPeriod == 'day',
+                        selectedColor: context.appPrimary,
+                        backgroundColor: context.appCard,
+                        labelStyle: TextStyle(
+                            color: _selectedPeriod == 'day'
+                                ? onPrimary
+                                : context.appTextMuted),
+                        onSelected: (_) {
+                          setState(() => _selectedPeriod = 'day');
+                          _loadRanks();
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: Text(t.tr('this_week', fallback: 'Esta Semana')),
+                        selected: _selectedPeriod == 'week',
+                        selectedColor: context.appPrimary,
+                        backgroundColor: context.appCard,
+                        labelStyle: TextStyle(
+                            color: _selectedPeriod == 'week'
+                                ? onPrimary
+                                : context.appTextMuted),
+                        onSelected: (_) {
+                          setState(() => _selectedPeriod = 'week');
+                          _loadRanks();
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: Text(t.tr('this_month', fallback: 'Este Mês')),
+                        selected: _selectedPeriod == 'month',
+                        selectedColor: context.appPrimary,
+                        backgroundColor: context.appCard,
+                        labelStyle: TextStyle(
+                            color: _selectedPeriod == 'month'
+                                ? onPrimary
+                                : context.appTextMuted),
+                        onSelected: (_) {
+                          setState(() => _selectedPeriod = 'month');
+                          _loadRanks();
+                        },
+                      ),
+                      if (constraints.maxWidth >= 720)
+                        const Spacer()
+                      else
+                        const SizedBox(width: 12),
+                      _ScopeToggle(
+                        scope: _rankScope,
+                        categoryName:
+                            ref.watch(authStateProvider).user?.categoryName ??
+                                '',
+                        onChanged: (scope) {
+                          ref
+                              .read(sharedPreferencesProvider)
+                              ?.setString('rank_scope', scope.name);
+                          setState(() => _rankScope = scope);
+                          _loadRanks();
+                        },
+                      ),
+                      const SizedBox(width: 12),
+                      if (_myRank != null && _myRank! > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: context.appPrimary.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: context.appPrimary),
+                          ),
+                          child: Text(
+                            '${t.tr("my_position", fallback: "Minha Posição")}: #$_myRank',
+                            style: TextStyle(
+                              color: context.appPrimary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
-                      ),
                     ];
                     if (constraints.maxWidth < 720) {
                       return SingleChildScrollView(
@@ -812,13 +869,47 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                   },
                 ),
               ),
+              if (_ranksFellBackToRegion)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                  child: Text(
+                    t.tr('ranks_empty_category_fallback',
+                        fallback:
+                            'Your category has no records in this period — showing your region board.'),
+                    style: TextStyle(color: context.appTextMuted, fontSize: 12),
+                  ),
+                ),
               Expanded(
                 child: _isLoadingRanks
                     ? const Center(child: CircularProgressIndicator())
                     : _ranks.isEmpty
                         ? Center(
-                            child: Text(t.tr('no_ranks', fallback: 'Nenhum ranking disponível no momento.'),
-                                style: TextStyle(color: context.appTextSecondary)),
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    t.tr('no_ranks',
+                                        fallback:
+                                            'No rankings available right now.'),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                        color: context.appTextSecondary),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  // Name the scope that was queried: without it an
+                                  // empty board and a failed load look identical.
+                                  Text(
+                                    _rankScopeQueryLabel(),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                        color: context.appTextMuted,
+                                        fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
                           )
                         : ListView(
                             padding: const EdgeInsets.all(32),
@@ -832,7 +923,8 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                                     children: [
                                       _buildPodiumItem(
                                         member: _ranks[1],
-                                        badgeImage: 'assets/images/ic_silver.png',
+                                        badgeImage:
+                                            'assets/images/ic_silver.png',
                                         height: 110,
                                         color: const Color(0xFFC0C0C0),
                                       ),
@@ -846,7 +938,8 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                                       const SizedBox(width: 24),
                                       _buildPodiumItem(
                                         member: _ranks[2],
-                                        badgeImage: 'assets/images/ic_bronze.png',
+                                        badgeImage:
+                                            'assets/images/ic_bronze.png',
                                         height: 90,
                                         color: const Color(0xFFCD7F32),
                                       ),
@@ -854,10 +947,10 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                                   ),
                                 ),
                               const SizedBox(height: 32),
-
-                              Text(t.tr('ranking', fallback: 'Top Estudantes'), style: AppTextStyles.titleMedium.copyWith(color: context.appTextPrimary)),
+                              Text(t.tr('ranking', fallback: 'Top Estudantes'),
+                                  style: AppTextStyles.titleMedium
+                                      .copyWith(color: context.appTextPrimary)),
                               const SizedBox(height: 12),
-
                               ..._ranks.skip(3).map((rank) {
                                 return Card(
                                   margin: const EdgeInsets.only(bottom: 8),
@@ -884,14 +977,14 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                                       ],
                                     ),
                                     title: Text(
-                                       rank.userName,
-                                       maxLines: 1,
-                                       overflow: TextOverflow.ellipsis,
-                                       style: TextStyle(
-                                         color: context.appTextPrimary,
-                                         fontWeight: FontWeight.w600,
-                                       ),
-                                     ),
+                                      rank.userName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: context.appTextPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                     subtitle: Text(rank.categoryName,
                                         style: TextStyle(
                                             color: context.appTextSecondary,
@@ -940,17 +1033,22 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      t.tr('subject_distribution', fallback: 'Distribuição por Matéria'),
-                                      style: AppTextStyles.titleMedium.copyWith(color: context.appTextPrimary),
+                                      t.tr('subject_distribution',
+                                          fallback: 'Distribuição por Matéria'),
+                                      style: AppTextStyles.titleMedium.copyWith(
+                                          color: context.appTextPrimary),
                                     ),
                                     const SizedBox(height: 24),
                                     Expanded(
                                       child: pieSections.isEmpty
                                           ? Center(
                                               child: Text(
-                                                t.tr('no_data', fallback: 'Nenhum dado registrado esta semana.'),
+                                                t.tr('no_data',
+                                                    fallback:
+                                                        'Nenhum dado registrado esta semana.'),
                                                 style: TextStyle(
-                                                    color: context.appTextSecondary),
+                                                    color: context
+                                                        .appTextSecondary),
                                               ),
                                             )
                                           : PieChart(
@@ -1148,14 +1246,16 @@ class _ScopeToggle extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildOption(context,
+          _buildOption(
+            context,
             isSelected: scope == _RankScope.category,
             icon: Icons.school_rounded,
             label: catLabel,
             onTap: () => onChanged(_RankScope.category),
           ),
           const SizedBox(width: 2),
-          _buildOption(context,
+          _buildOption(
+            context,
             isSelected: scope == _RankScope.region,
             icon: Icons.public_rounded,
             label: t.tr('region_scope', fallback: 'Região'),
@@ -1166,7 +1266,8 @@ class _ScopeToggle extends ConsumerWidget {
     );
   }
 
-  Widget _buildOption(BuildContext context, {
+  Widget _buildOption(
+    BuildContext context, {
     required bool isSelected,
     required IconData icon,
     required String label,
@@ -1209,4 +1310,3 @@ class _ScopeToggle extends ConsumerWidget {
     );
   }
 }
-

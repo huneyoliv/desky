@@ -48,6 +48,28 @@ void main() {
       expect(byCode['BR'], 23);
     });
 
+    test('covers every country the API lists, not just the offline subset', () {
+      final map = SettingsRepository.canonicalCountryIdByCode;
+      // The offline subset only had 30 countries, so an id picked for anything
+      // else (Iran, for one) was never repaired. The table now mirrors the API.
+      expect(map.length, greaterThanOrEqualTo(100));
+      expect(map['IR'], 21, reason: 'Iran must map to the API id, not +98');
+      expect(map['AFR1'], isNotNull,
+          reason: 'region codes from the API are covered too');
+    });
+
+    test('every calling-code id that used to ship is now wrong by definition',
+        () {
+      // These were the values in the old list; each one answered HTTP 500.
+      final map = SettingsRepository.canonicalCountryIdByCode;
+      expect(map['IR'], isNot(98));
+      expect(map['PT'], isNot(351));
+      expect(map['JP'], isNot(81));
+      expect(map['KR'], isNot(82));
+      expect(map['CA'], isNot(2));
+      expect(map['EG'], isNot(20));
+    });
+
     test('withCanonicalCountryId repairs by code and keeps other fields', () {
       const saved = CountryModel(
         id: 351,
@@ -95,6 +117,24 @@ void main() {
       expect(country.code, 'PT');
       // The repair is written back, so the next read is already correct.
       expect(prefs.getInt(SettingsRepository.keyCountryId), 104);
+    });
+
+    test('a saved Iran with the telephone code is repaired to the API id',
+        () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        SettingsRepository.keyCountryId: 98,
+        SettingsRepository.keyCountryCode: 'IR',
+        SettingsRepository.keyCountryName: 'IRAN',
+        SettingsRepository.keyTimezone: 'Asia/Tehran',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final repository = SettingsRepository(prefs: prefs);
+
+      final country = await repository.getSavedCountry();
+      expect(country.id, 21);
+      expect(country.code, 'IR');
+      expect(country.timezone, 'Asia/Tehran');
+      expect(prefs.getInt(SettingsRepository.keyCountryId), 21);
     });
 
     test('a correct id is preserved', () async {

@@ -75,6 +75,32 @@ Before creating and pushing any release tag, the version string and build number
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-12
+
+### Fixed
+
+- The country id a saved country uses is now verified against the API instead of
+  the incomplete offline list. The bundled list had 30 countries and the repair
+  table only covered those, so a country outside it kept whatever id it had —
+  including a telephone calling code, which every country-scoped endpoint
+  rejects with HTTP 500. All 105 countries and region codes the API publishes
+  are covered now (Iran `IR` → 21, Portugal → 104, Japan → 2, Korea → 1,
+  Canada → 37, Egypt → 55, …), verified both structurally against
+  `/category/countries` and by calling the ranking endpoint for all 105 ids
+  (105/105 answer 200). A saved country is still repaired by its ISO code on
+  read, and the complete list is re-resolved against the API when it loads, so a
+  wrong id cannot survive a single launch.
+- The country list is cached after a successful fetch, so a device that cannot
+  reach the endpoint no longer falls back to the 30-country subset (which had no
+  Iran at all) for the country picker.
+- An empty category board no longer leaves the Rankings tab blank: the region
+  board is shown instead and the empty state names the country and category that
+  were queried, so an empty result can be told apart from a failed one.
+- In a group, your own member card and its section follow the local timer rather
+  than the last 30-second poll, so stopping the timer stops showing you (and
+  counting you) as studying right away, and your card can no longer sit in the
+  "studying now" section while it says resting.
+
 ## [1.2.3] - 2026-12-11
 
 ### Added
