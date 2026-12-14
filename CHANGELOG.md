@@ -75,6 +75,25 @@ Before creating and pushing any release tag, the version string and build number
 
 ## [Unreleased]
 
+## [1.2.5] - 2026-12-13
+
+### Fixed
+
+- Starting, pausing and stopping the timer no longer waits for the server before
+  the interface reacts. All three updated the local state only after the request
+  finished, so a slow round trip (up to the 3-second sync timeout) left the
+  button looking dead. The state now changes immediately and the request is sent
+  afterwards; an explicit refusal still rolls the start back before the action
+  completes, and a transport failure still keeps the offline local start and
+  queues the finished slice.
+- The group member grid no longer waits for the ranking and chat requests to load:
+  it was gated on all three, so a slow ranking left the whole tab behind a
+  spinner. Each tab now shows as soon as its own data arrives.
+- The group ranking and member lists no longer pay two sequential waits. Both the
+  authenticated host and the CDN fallback are asked at the same time and the
+  first answer with data wins, which is what left the group stats tab loading for
+  ~10-15 seconds when the first host was slow or empty.
+
 ## [1.2.4] - 2026-12-12
 
 ### Fixed

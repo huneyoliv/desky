@@ -233,12 +233,16 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
 
   Future<void> _loadGroupData() async {
     setState(() => _isLoadingMembers = true);
+    // The member grid is the landing tab. It must not wait for the ranking and
+    // chat requests, which can take seconds on their own: those tabs keep their
+    // own loading state.
     await Future.wait([
-      _loadMembersSilently(),
+      _loadMembersSilently().whenComplete(() {
+        if (mounted) setState(() => _isLoadingMembers = false);
+      }),
       _loadGroupRanksSilently(),
       _loadChatSilently(),
     ]);
-    if (mounted) setState(() => _isLoadingMembers = false);
   }
 
   bool _isLoadingRanks = false;

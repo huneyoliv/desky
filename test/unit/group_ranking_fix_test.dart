@@ -8,6 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 class MockDioWithRankAdapter implements HttpClientAdapter {
   RequestOptions? lastOptions;
 
+  /// Every request, in order: the repository races two hosts, so assertions
+  /// about a specific endpoint must not depend on which one finished last.
+  final List<RequestOptions> allOptions = [];
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -15,6 +19,7 @@ class MockDioWithRankAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     lastOptions = options;
+    allOptions.add(options);
     final jsonResp = '''
     {
       "s": true,
@@ -75,7 +80,8 @@ void main() {
       expect(member.isPaused, false);
     });
 
-    test('GroupMemberModel.fromJson parses st in seconds correctly to studyMs', () {
+    test('GroupMemberModel.fromJson parses st in seconds correctly to studyMs',
+        () {
       final jsonSeconds = {
         'ud': 12345,
         'n': 'yuguro',
@@ -143,7 +149,9 @@ void main() {
       expect(entry.studyMs, 9000000);
     });
 
-    test('GroupRepository.fetchGroupRanks includes isCam=false and sorts descending by studyMs', () async {
+    test(
+        'GroupRepository.fetchGroupRanks includes isCam=false and sorts descending by studyMs',
+        () async {
       final dio = Dio();
       final adapter = MockDioWithRankAdapter();
       dio.httpClientAdapter = adapter;
@@ -161,7 +169,9 @@ void main() {
       expect(adapter.lastOptions?.path, contains('groupID=6487271'));
     });
 
-    test('GroupRepository.fetchGroupRanks formats month and day and calls relative API endpoint', () async {
+    test(
+        'GroupRepository.fetchGroupRanks formats month and day and calls relative API endpoint',
+        () async {
       final dio = Dio();
       final adapter = MockDioWithRankAdapter();
       dio.httpClientAdapter = adapter;
@@ -171,9 +181,15 @@ void main() {
       final refDate = DateTime(2026, 3, 5); // month 3, day 5 (Thursday)
       await repo.fetchGroupRanks(12345, period: 'week', referenceDate: refDate);
 
-      expect(adapter.lastOptions?.path, startsWith('/logs/group/member/ranks'));
-      expect(adapter.lastOptions?.path, contains('date=2026-3-2')); // Monday of that week
-      expect(adapter.lastOptions?.path, isNot(contains('picf.tgclab.com')));
+      final apiPath =
+          adapter.allOptions.map((options) => options.path).firstWhere(
+                (path) => path.startsWith('/logs/group/member/ranks'),
+                orElse: () => '',
+              );
+      expect(apiPath, isNotEmpty,
+          reason: 'the relative API endpoint must be asked');
+      expect(apiPath, contains('date=2026-3-2')); // Monday of that week
+      expect(apiPath, isNot(contains('picf.tgclab.com')));
     });
   });
 }
