@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/localization/app_translation.dart';
 import '../../data/models/offline_session_model.dart';
@@ -38,14 +40,46 @@ class OfflineSyncState {
 class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
   final OfflineSyncRepository _repository;
   final Ref? _ref;
+  Timer? _autoDrainTimer;
+  bool _drainInFlight = false;
 
   OfflineSyncNotifier({
     required OfflineSyncRepository repository,
     Ref? ref,
+    Duration autoDrainInterval = const Duration(minutes: 1),
   })  : _repository = repository,
         _ref = ref,
         super(const OfflineSyncState()) {
     loadPending();
+    // A failed /study/stop used to leave the studied slice in this queue until
+    // the user pressed the manual sync chip or restarted the app: nothing
+    // drained it in the background, and the group screens kept showing the old
+    // total. Retry on a short interval so the data reaches the server without
+    // any user action.
+    _autoDrainTimer =
+        Timer.periodic(autoDrainInterval, (_) => _autoDrainPending());
+  }
+
+  /// Re-reads the queue and syncs anything pending. Runs even when the enqueue
+  /// came straight from the repository (the timer notifier path), because that
+  /// does not touch this notifier's state.
+  Future<void> _autoDrainPending() async {
+    if (_drainInFlight || state.isSyncing) return;
+    _drainInFlight = true;
+    try {
+      await loadPending();
+      if (state.hasPending) await syncNow();
+    } catch (_) {
+      // A failed background attempt stays queued; the next tick retries.
+    } finally {
+      _drainInFlight = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _autoDrainTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> loadPending() async {

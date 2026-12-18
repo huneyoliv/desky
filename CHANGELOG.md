@@ -75,6 +75,23 @@ Before creating and pushing any release tag, the version string and build number
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-12-18
+
+### Fixed
+
+- The OBS overlay mode no longer looks like a broken minimize button. With the
+  mode on, the native runner turns every minimize request (title bar button,
+  taskbar click, Win+Down, system menu) into "send the window to the back of the
+  z-order" so an OBS capture keeps running — which reads as "Desky cannot be
+  minimized". The minimize button now says what it will do, and a one-time notice
+  per launch explains the mode and offers a "Disable now" action.
+- A study slice that failed to reach the server is no longer stuck in the
+  offline queue. Only a manual sync chip on the timer screen used to drain it,
+  so after a failed `/study/stop` the group could show the old total for
+  minutes or until the app was restarted. The queue is now re-read and drained
+  automatically every minute (retrying failures, never re-sending a slice that
+  already went through), so the group total catches up without user action.
+
 ## [1.2.5] - 2026-12-13
 
 ### Fixed

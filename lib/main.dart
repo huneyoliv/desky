@@ -231,6 +231,40 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
       } catch (_) {}
       ref.read(authStateProvider.notifier).checkAuthStatus();
       ref.read(discordRpcCoordinatorProvider);
+      // Make the OBS overlay interception discoverable: with the mode on, every
+      // minimize request (title bar button, taskbar click, Alt+Space) silently
+      // becomes "send to back", which reads as "the app cannot be minimized".
+      // Say it once per launch and offer the switch right there.
+      Future<void>.delayed(const Duration(seconds: 3), () {
+        if (!mounted || _isExiting) return;
+        if (!ref.read(settingsNotifierProvider).obsOverlayMode) return;
+        final context = rootNavigatorKey.currentContext;
+        if (context == null || !context.mounted) return;
+        final t = ref.read(appTranslationProvider);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            width: 520,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 10),
+            content: Text(
+              t.tr(
+                'obs_overlay_minimize_hint',
+                fallback:
+                    'OBS overlay mode is on: minimize requests are sent to the back of the z-order so the OBS capture keeps running.',
+              ),
+            ),
+            action: SnackBarAction(
+              label: t.tr(
+                'obs_overlay_disable_action',
+                fallback: 'Disable now',
+              ),
+              onPressed: () => ref
+                  .read(settingsNotifierProvider.notifier)
+                  .toggleObsOverlayMode(false),
+            ),
+          ),
+        );
+      });
     });
   }
 
