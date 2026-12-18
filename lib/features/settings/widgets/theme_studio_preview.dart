@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/resolved_surface.dart';
-import '../../../core/theme/resolved_text_style.dart';
 import '../../../core/theme/theme_component_ids.dart';
 import '../../../core/theme/theme_spec.dart';
+import '../../../core/localization/app_translation.dart';
 import '../../../shared/widgets/sidebar_nav.dart';
 import '../../../shared/widgets/classic_top_tabs.dart';
 import '../theme_studio_controller.dart';
-import 'studio_fonts.dart';
+import 'studio_screen_previews.dart';
 
 /// Bytes backing the current editing revision. This auto-disposed view is
 /// derived from the same controller snapshot as the spec, so imports,
@@ -67,23 +67,27 @@ class _SelectableRegionState extends ConsumerState<SelectableRegion> {
 }
 
 /// Explicit video placeholder: video bytes are never decoded as an image.
-class StudioVideoPlaceholder extends StatelessWidget {
+class StudioVideoPlaceholder extends ConsumerWidget {
   const StudioVideoPlaceholder({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const ColoredBox(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(appTranslationProvider);
+    return ColoredBox(
       key: Key('studio-video-placeholder'),
       color: Color(0xFF101018),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.movie_outlined, color: Colors.white70, size: 32),
-            SizedBox(height: 6),
+            const Icon(Icons.movie_outlined, color: Colors.white70, size: 32),
+            const SizedBox(height: 6),
             Text(
-              'Prévia de vídeo no aplicativo',
-              style: TextStyle(color: Colors.white70, fontSize: 12),
+              t.tr(
+                'studio_video_placeholder',
+                fallback: 'Prévia de vídeo no aplicativo',
+              ),
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
             ),
           ],
         ),
@@ -286,8 +290,17 @@ class ThemeStudioPreview extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final draft = ref.watch(themeStudioDraftProvider).draft;
-    final navSurface = draft.surfaces[ThemeSurfaceIds.navigationBar];
-    final topSurface = draft.surfaces[ThemeSurfaceIds.topBar];
+    final t = ref.watch(appTranslationProvider);
+    // Per-screen overrides win over the global surface inside the preview,
+    // exactly like they will in the shell.
+    final navSurface = draft.surfaceFor(
+      ThemeSurfaceIds.navigationBar,
+      screenId: screenId,
+    );
+    final topSurface = draft.surfaceFor(
+      ThemeSurfaceIds.topBar,
+      screenId: screenId,
+    );
     final fallbackSurface = Theme.of(context).scaffoldBackgroundColor;
     return ClipRect(
       child: Stack(
@@ -305,13 +318,15 @@ class ThemeStudioPreview extends ConsumerWidget {
                 onTap: () => ref
                     .read(themeStudioDraftProvider.notifier)
                     .select(ThemeComponentIds.backgroundWallpaper),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.wallpaper, size: 16, color: Colors.white),
-                    SizedBox(width: 4),
-                    Text('Fundo',
-                        style: TextStyle(color: Colors.white, fontSize: 12)),
+                    const Icon(Icons.wallpaper, size: 16, color: Colors.white),
+                    const SizedBox(width: 4),
+                    Text(
+                      t.tr('studio_chip_background', fallback: 'Fundo'),
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
                   ]),
                 ),
               ),
@@ -360,7 +375,12 @@ class ThemeStudioPreview extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    const Expanded(child: _TimerPreviewPanel()),
+                    // The body follows the screen chosen in "Tela da prévia";
+                    // it used to be the timer panel for every screen, which
+                    // made per-screen wallpapers/overrides impossible to judge.
+                    Expanded(
+                      child: StudioScreenPreviewBody(screenId: screenId),
+                    ),
                   ],
                 ),
               ),
@@ -371,64 +391,3 @@ class ThemeStudioPreview extends ConsumerWidget {
     );
   }
 }
-
-/// Timer preview panel: renders the draft typography (timer role) and a
-/// sample button using the same resolution the app uses, with editor-only
-/// selectable regions for timer.digits and timer.startButton.
-class _TimerPreviewPanel extends ConsumerWidget {
-  const _TimerPreviewPanel();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final draft = ref.watch(themeStudioDraftProvider).draft;
-    final timerStyle = draft.typography[TypographyRole.timer];
-    final aliases = ref.watch(studioFontAliasesProvider).valueOrNull ??
-        const <String, String>{};
-    final baseStyle = Theme.of(context).textTheme.displayLarge ??
-        const TextStyle(fontSize: 64);
-    final digitsStyle = _applySpec(baseStyle, timerStyle,
-        fallbackColor: Theme.of(context).colorScheme.onSurface,
-        fontAlias: timerStyle == null ? null : aliases[timerStyle.fontAssetId]);
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SelectableRegion(
-            componentId: ThemeComponentIds.timerDigits,
-            child: Text('25:00', style: digitsStyle),
-          ),
-          const SizedBox(height: 24),
-          SelectableRegion(
-            componentId: ThemeComponentIds.timerStartButton,
-            child: Builder(builder: (context) {
-              final startSurface = draft.surfaces[ThemeSurfaceIds.cards];
-              return ResolvedSurface.glassSurface(
-                surface: startSurface ??
-                    const ThemeSurface(style: SurfaceStyle.solid),
-                fallbackColor: Theme.of(context).colorScheme.primary,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-                  child: Text('INICIAR',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
-              );
-            }),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-TextStyle _applySpec(
-  TextStyle base,
-  TextStyleSpec? spec, {
-  required Color fallbackColor,
-  String? fontAlias,
-}) =>
-    resolveThemeTextStyle(
-      base,
-      spec,
-      fallbackColor: fallbackColor,
-      fontAlias: fontAlias,
-    );

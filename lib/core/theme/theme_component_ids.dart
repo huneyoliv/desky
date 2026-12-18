@@ -43,6 +43,9 @@ class ThemeComponentIds {
 
   // Editor-only selection ids (never referenced by stored themes).
   static const String backgroundWallpaper = 'background.wallpaper';
+  static const String paletteColors = 'palette.colors';
+  static const String typographyRoles = 'typography.roles';
+  static const String studioResources = 'studio.resources';
 
   // Generic component families.
   static const String buttonsPrimary = 'buttons.primary';

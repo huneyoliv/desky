@@ -1,24 +1,60 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_translation.dart';
 import '../../../core/theme/theme_spec.dart';
 import '../theme_studio_controller.dart';
 
 /// Panel that edits one [ThemeSurface]: style, fill, blur, tint, border,
 /// radius and shadow. All changes go through the controller so undo/redo
 /// and the live preview stay in sync.
+///
+/// With [screenId] set, a scope switch decides whether the edits land on the
+/// global surface or on `screenOverrides[screenId][surfaceId]`, so a screen
+/// can diverge from the rest of the theme (matching the wallpaper editor).
 class SurfaceEditor extends ConsumerWidget {
-  const SurfaceEditor({super.key, required this.surfaceId});
+  const SurfaceEditor({super.key, required this.surfaceId, this.screenId});
   final String surfaceId;
+  final String? screenId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final draft = ref.watch(themeStudioDraftProvider).draft;
-    final surface = draft.surfaces[surfaceId] ??
+    final t = ref.watch(appTranslationProvider);
+    final scoped = screenId != null &&
+        draft.screenOverrides[screenId]?[surfaceId]?['surface'] != null;
+    final surface = draft.surfaceFor(surfaceId, screenId: screenId) ??
         const ThemeSurface(style: SurfaceStyle.solid);
     return ListView(
       shrinkWrap: true,
       children: [
+        if (screenId != null) ...[
+          // Scope first: it decides what every control below actually edits.
+          SwitchListTile(
+            title: Text(
+              t.tr(
+                'studio_scope_screen_only',
+                fallback: 'Aplicar apenas nesta tela',
+              ),
+            ),
+            subtitle: Text(
+              scoped
+                  ? t.tr(
+                      'studio_scope_surface_override',
+                      fallback:
+                          'Esta tela tem estilo próprio; o estilo global fica intacto',
+                    )
+                  : t.tr(
+                      'studio_scope_surface_global',
+                      fallback: 'Editando o estilo global de todas as telas',
+                    ),
+            ),
+            value: scoped,
+            onChanged: (value) => _setScope(ref, value),
+          ),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
+        ],
         _styleDropdown(ref, surface),
         StudioColorField(
           label: 'Cor de fundo',
@@ -85,7 +121,11 @@ class SurfaceEditor extends ConsumerWidget {
   }) {
     ref.read(themeStudioDraftProvider.notifier).mutate(
       (spec) {
-        final current = spec.surfaces[surfaceId] ??
+        // Re-read from the current spec: the scope may have been toggled
+        // after build computed its own `scoped`.
+        final scoped = screenId != null &&
+            spec.screenOverrides[screenId]?[surfaceId]?['surface'] != null;
+        final current = spec.surfaceFor(surfaceId, screenId: screenId) ??
             const ThemeSurface(style: SurfaceStyle.solid);
         final next = ThemeSurface(
           style: style ?? current.style,
@@ -103,11 +143,27 @@ class SurfaceEditor extends ConsumerWidget {
           shadowBlur: current.shadowBlur,
           gradient: current.gradient,
         );
-        final surfaces = Map.of(spec.surfaces);
-        surfaces[surfaceId] = next;
-        return spec.copyWith(surfaces: surfaces);
+        return spec.withSurfaceOverride(surfaceId, next,
+            screenId: scoped ? screenId : null);
       },
       group: group == null ? null : 'surface:$surfaceId:$group',
+    );
+  }
+
+  /// Enabling the scope copies the global surface into the override;
+  /// disabling removes only this screen's override, never the global value.
+  void _setScope(WidgetRef ref, bool scoped) {
+    ref.read(themeStudioDraftProvider.notifier).mutate(
+      (spec) {
+        final base = spec.surfaceFor(surfaceId) ??
+            const ThemeSurface(style: SurfaceStyle.solid);
+        return spec.withSurfaceOverride(
+          surfaceId,
+          scoped ? base : null,
+          screenId: screenId,
+        );
+      },
+      group: 'surface-scope:${screenId ?? 'global'}:$surfaceId',
     );
   }
 }

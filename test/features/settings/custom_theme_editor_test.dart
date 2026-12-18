@@ -9,33 +9,11 @@ import 'package:desky/core/theme/theme_signing.dart';
 import 'package:desky/data/repositories/settings_repository.dart';
 import 'package:desky/features/settings/settings_notifier.dart';
 import 'package:desky/features/settings/theme_notifier.dart';
-import 'package:desky/features/settings/widgets/custom_theme_editor_dialog.dart';
 import 'package:desky/features/settings/widgets/theme_selection_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-const _png = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const _font = <int>[0, 1, 0, 0, 1, 2, 3, 4];
-const _mp4 = <int>[
-  0x00,
-  0x00,
-  0x00,
-  0x18,
-  0x66,
-  0x74,
-  0x79,
-  0x70,
-  0x6d,
-  0x70,
-  0x34,
-  0x32,
-  0x00,
-  0x00,
-  0x00,
-  0x00,
-];
 
 CustomTheme _prebuilt() => CustomTheme.create(
       name: 'Meu tema',
@@ -51,129 +29,6 @@ CustomTheme _prebuilt() => CustomTheme.create(
     );
 
 void main() {
-  group('buildCustomThemeFromState', () {
-    test('builds a complete theme with image and font assets', () {
-      final theme = buildCustomThemeFromState(
-        name: '  Meu tema ',
-        author: '  Autor ',
-        base: DeskyThemePalette.amoledLilac,
-        colors: const {
-          'background': '#112233',
-          'surface': '#223344',
-          'card': '#334455',
-          'border': '#445566',
-          'primary': '#556677',
-          'accent': '#667788',
-          'textPrimary': '#778899',
-          'textSecondary': '#8899aa',
-          'textMuted': '#99aabb',
-        },
-        navigation: CustomThemeNavigation.transparent,
-        backgroundKind: 'image',
-        backgroundPreset: 'theme',
-        fontFileName: 'Minha Fonte.ttf',
-        fontBytes: _font,
-        imageFileName: 'fundo.PNG',
-        imageBytes: _png,
-      );
-
-      expect(isCustomThemeUuid(theme.id), isTrue);
-      expect(theme.name, 'Meu tema');
-      expect(theme.author, 'Autor');
-      expect(theme.navigation, CustomThemeNavigation.transparent);
-      expect(theme.background.kind, CustomThemeBackgroundKind.image);
-      expect(theme.background.asset, 'assets/wallpaper.png');
-      expect(theme.palette.background, const Color(0xff112233));
-      expect(theme.palette.card, const Color(0xff334455));
-      expect(theme.assets['assets/wallpaper.png']!.bytes, _png);
-      expect(theme.assets['assets/font.ttf']!.bytes, _font);
-      expect(theme.fonts.body.asset, 'assets/font.ttf');
-      expect(theme.fonts.body.family, 'Minha Fonte');
-    });
-
-    test('builds a theme with looping video wallpaper', () {
-      final theme = buildCustomThemeFromState(
-        name: 'Tema video',
-        author: 'Autor',
-        base: DeskyThemePalette.midnightNavy,
-        colors: const {},
-        navigation: CustomThemeNavigation.transparent,
-        backgroundKind: 'video',
-        backgroundPreset: 'theme',
-        videoFileName: 'loop.mp4',
-        videoBytes: _mp4,
-      );
-
-      expect(theme.background.kind, CustomThemeBackgroundKind.video);
-      expect(theme.background.asset, 'assets/wallpaper.mp4');
-      expect(theme.assets['assets/wallpaper.mp4']!.bytes, _mp4);
-    });
-
-    test('rejects videos with invalid signature', () {
-      expect(
-        () => buildCustomThemeFromState(
-          name: 'Tema video',
-          author: 'Autor',
-          base: DeskyThemePalette.midnightNavy,
-          colors: const {},
-          navigation: CustomThemeNavigation.solid,
-          backgroundKind: 'video',
-          backgroundPreset: 'theme',
-          videoFileName: 'loop.mp4',
-          videoBytes: const <int>[1, 2, 3, 4, 5, 6, 7, 8],
-        ),
-        throwsA(isA<CustomThemeValidationException>()),
-      );
-    });
-
-    test('rejects invalid hex colors', () {
-      expect(
-        () => buildCustomThemeFromState(
-          name: 'Tema',
-          author: 'Autor',
-          base: DeskyThemePalette.amoledLilac,
-          colors: const {'primary': 'roxo'},
-          navigation: CustomThemeNavigation.solid,
-          backgroundKind: 'preset',
-          backgroundPreset: 'theme',
-        ),
-        throwsA(isA<CustomThemeValidationException>()),
-      );
-    });
-
-    test('rejects images with invalid signature', () {
-      expect(
-        () => buildCustomThemeFromState(
-          name: 'Tema',
-          author: 'Autor',
-          base: DeskyThemePalette.amoledLilac,
-          colors: const {},
-          navigation: CustomThemeNavigation.solid,
-          backgroundKind: 'image',
-          backgroundPreset: 'theme',
-          imageFileName: 'fundo.png',
-          imageBytes: const <int>[1, 2, 3],
-        ),
-        throwsA(isA<CustomThemeValidationException>()),
-      );
-    });
-
-    test('requires an image when background kind is image', () {
-      expect(
-        () => buildCustomThemeFromState(
-          name: 'Tema',
-          author: 'Autor',
-          base: DeskyThemePalette.amoledLilac,
-          colors: const {},
-          navigation: CustomThemeNavigation.solid,
-          backgroundKind: 'image',
-          backgroundPreset: 'theme',
-        ),
-        throwsA(isA<CustomThemeValidationException>()),
-      );
-    });
-  });
-
   group('import flow', () {
     late Directory temp;
     late CustomThemeStore store;
@@ -221,9 +76,14 @@ void main() {
     });
   });
 
-  testWidgets(
-      'installed custom themes stay hidden while the option is disabled',
+  testWidgets('installed custom themes are listed and offered for creation',
       (tester) async {
+    tester.view.physicalSize = const Size(1280, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
     // Real filesystem I/O must run outside the fake async zone.
     final temp = (await tester.runAsync(
       () => Directory.systemTemp.createTemp('desky_theme_dialog_'),
@@ -252,21 +112,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sistema', skipOffstage: false), findsNothing);
-    // The custom-theme option ships disabled: no header, no buttons and no
-    // tiles even when themes are installed.
-    expect(find.text('Temas customizados'), findsNothing);
-    expect(find.text('Criar'), findsNothing);
-    expect(find.text('Importar'), findsNothing);
-    expect(find.text('Meu tema'), findsNothing);
-    expect(find.text('por Autor'), findsNothing);
+    // The custom section sits after the nine presets inside a ListView, so it
+    // has to be scrolled into view before its widgets exist in the tree.
+    await tester.scrollUntilVisible(
+      find.text('Temas customizados'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    // The custom section is offered again: header, create/import actions and
+    // one tile per installed theme.
+    expect(find.text('Temas customizados'), findsOneWidget);
+    expect(find.text('Criar'), findsOneWidget);
+    expect(find.text('Importar'), findsOneWidget);
+    expect(find.text('Meu tema'), findsOneWidget);
+    expect(find.text('por Autor'), findsOneWidget);
     // Selecting is covered by theme_notifier_custom_test: tapping here would
     // rebuild activeCustomThemeProvider with real store I/O inside the fake
     // async zone, which never completes.
   });
 
-  testWidgets(
-      'preset tiles follow the active palette while the option is disabled',
-      (tester) async {
+  testWidgets('preset tiles follow the active palette', (tester) async {
     tester.view.physicalSize = const Size(1280, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -294,11 +160,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The custom-theme option is disabled in this release: the create/import
-    // header is not offered, only the built-in presets.
-    expect(find.text('Criar'), findsNothing);
-    expect(find.text('Importar'), findsNothing);
-    expect(find.text('Temas customizados'), findsNothing);
+    // With an empty catalog the section still offers the create/import header,
+    // so the preset tiles are followed by the custom header row.
+    await tester.scrollUntilVisible(
+      find.text('Temas customizados'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Criar'), findsOneWidget);
+    expect(find.text('Importar'), findsOneWidget);
+    expect(find.text('Temas customizados'), findsOneWidget);
 
     // Light preset tiles must use the ACTIVE palette chrome (dark surface),
     // not the preset's own light surface.

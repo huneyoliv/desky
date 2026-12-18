@@ -311,10 +311,12 @@ bool studioSpecUsesResource(ThemeSpec spec, String assetId) {
 ThemeSpec _withoutResource(ThemeSpec spec, String assetId) {
   if (!studioSpecUsesResource(spec, assetId)) return spec;
   final fallbackColor = spec.palette['background'] ?? '#000000';
-  final typography = Map<TypographyRole, TextStyleSpec>.of(spec.typography);
-  for (final role in typography.keys.toList(growable: false)) {
-    final style = typography[role]!;
+  var typography = spec.typography;
+  for (final role in spec.typography.keys.toList(growable: false)) {
+    final style = spec.typography[role]!;
     if (style.fontAssetId != assetId) continue;
+    // Rebuild the map lazily so untouched roles keep their instances.
+    typography = Map<TypographyRole, TextStyleSpec>.of(typography);
     typography[role] = TextStyleSpec(
       weight: style.weight,
       size: style.size,
@@ -327,23 +329,16 @@ ThemeSpec _withoutResource(ThemeSpec spec, String assetId) {
       glow: style.glow,
     );
   }
-  return ThemeSpec(
-    id: spec.id,
-    name: spec.name,
-    author: spec.author,
-    description: spec.description,
-    version: spec.version,
-    basePresetId: spec.basePresetId,
-    palette: spec.palette,
+  // copyWith, not a hand-built ThemeSpec: a manual rebuild silently reset
+  // paletteBrightness and sourceSchemaVersion, so removing a font dropped the
+  // palette brightness the Studio had just edited.
+  return spec.copyWith(
     typography: typography,
     wallpaper: _wallpaperWithoutResource(
       spec.wallpaper,
       assetId,
       fallbackColor,
     ),
-    surfaces: spec.surfaces,
-    overrides: spec.overrides,
-    screenOverrides: spec.screenOverrides,
   );
 }
 

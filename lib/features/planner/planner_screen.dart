@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/theme/theme_component_ids.dart';
+import '../../core/theme/theme_spec.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/utils/study_day_helper.dart';
 import '../../data/models/dday_model.dart';
 import '../../data/models/todo_item_model.dart';
 import '../../data/repositories/planner_repository.dart';
+import '../../shared/widgets/screen_surface_box.dart';
 import '../settings/settings_notifier.dart';
 import '../timer/timer_notifier.dart';
 import 'timetable_screen.dart';
@@ -301,7 +304,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: context.appCard,
-          title: Text(t.tr('alert_todo_add', fallback: 'New planner task'), style: TextStyle(color: context.appTextPrimary)),
+          title: Text(t.tr('alert_todo_add', fallback: 'New planner task'),
+              style: TextStyle(color: context.appTextPrimary)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -311,7 +315,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                   controller: _todoTitleController,
                   style: TextStyle(color: context.appTextPrimary),
                   decoration: InputDecoration(
-                    hintText: t.tr('todo_desc_hint', fallback: 'Descrição da tarefa...'),
+                    hintText: t.tr('todo_desc_hint',
+                        fallback: 'Descrição da tarefa...'),
                     hintStyle: TextStyle(color: context.appTextMuted),
                     filled: true,
                     fillColor: context.appSurface,
@@ -339,8 +344,16 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                 ),
                 const SizedBox(height: 16),
                 SwitchListTile(
-                  title: Text(t.tr('repeat_multiple_days', fallback: 'Repetir em vários dias'), style: TextStyle(color: context.appTextPrimary, fontSize: 14)),
-                  subtitle: Text(t.tr('repeat_multiple_days_desc', fallback: 'Criar em múltiplos dias consecutivamente'), style: TextStyle(color: context.appTextMuted, fontSize: 12)),
+                  title: Text(
+                      t.tr('repeat_multiple_days',
+                          fallback: 'Repetir em vários dias'),
+                      style: TextStyle(
+                          color: context.appTextPrimary, fontSize: 14)),
+                  subtitle: Text(
+                      t.tr('repeat_multiple_days_desc',
+                          fallback: 'Criar em múltiplos dias consecutivamente'),
+                      style:
+                          TextStyle(color: context.appTextMuted, fontSize: 12)),
                   value: isRecurring,
                   activeColor: context.appPrimary,
                   contentPadding: EdgeInsets.zero,
@@ -350,7 +363,11 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                 ),
                 if (isRecurring) ...[
                   const SizedBox(height: 12),
-                  Text(t.tr('weekdays', fallback: 'Dias da Semana:'), style: TextStyle(color: context.appTextPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+                  Text(t.tr('weekdays', fallback: 'Dias da Semana:'),
+                      style: TextStyle(
+                          color: context.appTextPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 6,
@@ -359,7 +376,12 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                       final id = w['id'] as int;
                       final isSelected = selectedDays.contains(id);
                       return FilterChip(
-                        label: Text(w['label'] as String, style: TextStyle(color: isSelected ? Theme.of(context).colorScheme.onPrimary : context.appTextMuted, fontSize: 12)),
+                        label: Text(w['label'] as String,
+                            style: TextStyle(
+                                color: isSelected
+                                    ? Theme.of(context).colorScheme.onPrimary
+                                    : context.appTextMuted,
+                                fontSize: 12)),
                         selected: isSelected,
                         selectedColor: context.appPrimary,
                         backgroundColor: context.appSurface,
@@ -379,10 +401,16 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(t.tr('repeat_until', fallback: 'Repetir até:'), style: TextStyle(color: context.appTextPrimary, fontSize: 13)),
+                      Text(t.tr('repeat_until', fallback: 'Repetir até:'),
+                          style: TextStyle(
+                              color: context.appTextPrimary, fontSize: 13)),
                       TextButton.icon(
-                        icon: Icon(Icons.calendar_month, color: context.appPrimary, size: 18),
-                        label: Text(DateFormat('dd/MM/yyyy').format(endDate), style: TextStyle(color: context.appPrimary, fontWeight: FontWeight.bold)),
+                        icon: Icon(Icons.calendar_month,
+                            color: context.appPrimary, size: 18),
+                        label: Text(DateFormat('dd/MM/yyyy').format(endDate),
+                            style: TextStyle(
+                                color: context.appPrimary,
+                                fontWeight: FontWeight.bold)),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: context,
@@ -404,60 +432,69 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(t.tr('cancel', fallback: 'Cancelar'), style: TextStyle(color: context.appTextMuted)),
+              child: Text(t.tr('cancel', fallback: 'Cancelar'),
+                  style: TextStyle(color: context.appTextMuted)),
             ),
             ElevatedButton(
-              onPressed: isSaving ? null : () async {
-                final text = _todoTitleController.text.trim();
-                if (text.isEmpty) return;
-                setDialogState(() {
-                  isSaving = true;
-                  dialogError = null;
-                });
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      final text = _todoTitleController.text.trim();
+                      if (text.isEmpty) return;
+                      setDialogState(() {
+                        isSaving = true;
+                        dialogError = null;
+                      });
 
-                final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+                      final dateStr =
+                          DateFormat('yyyy-MM-dd').format(_selectedDate);
 
-                RecurrenceRuleModel? rr;
-                if (isRecurring && selectedDays.isNotEmpty) {
-                  rr = RecurrenceRuleModel(
-                    frequency: 1,
-                    interval: 1,
-                    daysOfWeek: selectedDays.toList()..sort(),
-                    endDate: DateFormat("yyyy-MM-dd'T'23:59:59.000").format(endDate),
-                  );
-                }
+                      RecurrenceRuleModel? rr;
+                      if (isRecurring && selectedDays.isNotEmpty) {
+                        rr = RecurrenceRuleModel(
+                          frequency: 1,
+                          interval: 1,
+                          daysOfWeek: selectedDays.toList()..sort(),
+                          endDate: DateFormat("yyyy-MM-dd'T'23:59:59.000")
+                              .format(endDate),
+                        );
+                      }
 
-                setState(() {
-                  _isLoading = true;
-                });
+                      setState(() {
+                        _isLoading = true;
+                      });
 
-                final repo = ref.read(plannerRepositoryProvider);
-                final created = await repo.createTodo(
-                  title: text,
-                  dateYmd: dateStr,
-                  gmtOffset: _gmtOffset,
-                  resetHour: _resetHour,
-                  subjectId:
-                      subjectChoice == _kNoSubject ? null : subjectChoice,
-                  recurrenceRule: rr,
-                );
+                      final repo = ref.read(plannerRepositoryProvider);
+                      final created = await repo.createTodo(
+                        title: text,
+                        dateYmd: dateStr,
+                        gmtOffset: _gmtOffset,
+                        resetHour: _resetHour,
+                        subjectId:
+                            subjectChoice == _kNoSubject ? null : subjectChoice,
+                        recurrenceRule: rr,
+                      );
 
-                if (!context.mounted) return;
-                if (created == null) {
-                  setDialogState(() {
-                    isSaving = false;
-                    dialogError = t.tr('todo_save_failed',
-                        fallback: 'Não foi possível salvar. Tente novamente.');
-                  });
-                  return;
-                }
-                _todoTitleController.clear();
-                Navigator.of(context).pop();
-                if (mounted) setState(() => _isLoading = true);
-                await _loadData();
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
-              child: Text(t.tr('add', fallback: 'Adicionar'), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
+                      if (!context.mounted) return;
+                      if (created == null) {
+                        setDialogState(() {
+                          isSaving = false;
+                          dialogError = t.tr('todo_save_failed',
+                              fallback:
+                                  'Não foi possível salvar. Tente novamente.');
+                        });
+                        return;
+                      }
+                      _todoTitleController.clear();
+                      Navigator.of(context).pop();
+                      if (mounted) setState(() => _isLoading = true);
+                      await _loadData();
+                    },
+              style:
+                  ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
+              child: Text(t.tr('add', fallback: 'Adicionar'),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimary)),
             ),
           ],
         ),
@@ -468,10 +505,12 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
   /// D-Day deletion had no entry point either; long-press asks for confirm.
   Future<void> _confirmDeleteDDay(DDayModel dday) async {
     final t = ref.read(appTranslationProvider);
+    final dialogFill = dialogsSurfaceFillColor(
+        ref.read(dialogsSurfaceProvider), context.appCard);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: context.appCard,
+        backgroundColor: dialogFill,
         title: Text(
           t.tr('dday_delete_title', fallback: 'Excluir D-Day'),
           style: TextStyle(color: context.appTextPrimary),
@@ -490,7 +529,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
+            style:
+                ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
             child: Text(
               t.tr('delete', fallback: 'Excluir'),
               style: TextStyle(color: context.appTextPrimary),
@@ -555,7 +595,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                   controller: _ddayTitleController,
                   style: TextStyle(color: context.appTextPrimary),
                   decoration: InputDecoration(
-                    hintText: t.tr('dday_title_hint', fallback: 'Título do D-Day...'),
+                    hintText:
+                        t.tr('dday_title_hint', fallback: 'Título do D-Day...'),
                     hintStyle: TextStyle(color: context.appTextMuted),
                     filled: true,
                     fillColor: context.appSurface,
@@ -594,13 +635,12 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                   final navigator = Navigator.of(context);
                   final messenger = ScaffoldMessenger.of(context);
                   navigator.pop();
-                  final created = await ref
-                      .read(plannerRepositoryProvider)
-                      .createDDay(
-                        title: title,
-                        targetDate: targetDate,
-                        colorInt: 4294948685,
-                      );
+                  final created =
+                      await ref.read(plannerRepositoryProvider).createDDay(
+                            title: title,
+                            targetDate: targetDate,
+                            colorInt: 4294948685,
+                          );
                   _ddayTitleController.clear();
                   if (created != null) {
                     await _loadData();
@@ -644,7 +684,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: context.appCard,
-          title: Text(t.tr('edit', fallback: 'Editar Tarefa'), style: TextStyle(color: context.appTextPrimary)),
+          title: Text(t.tr('edit', fallback: 'Editar Tarefa'),
+              style: TextStyle(color: context.appTextPrimary)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -656,7 +697,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                   hintText: t.tr('todo_title', fallback: 'Título da tarefa'),
                   filled: true,
                   fillColor: context.appSurface,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
               ),
               if (dialogError != null)
@@ -710,42 +752,50 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(t.tr('cancel', fallback: 'Cancelar'), style: TextStyle(color: context.appTextMuted)),
+              child: Text(t.tr('cancel', fallback: 'Cancelar'),
+                  style: TextStyle(color: context.appTextMuted)),
             ),
             ElevatedButton(
-              onPressed: isSaving ? null : () async {
-                final text = controller.text.trim();
-                if (text.isNotEmpty) {
-                  setDialogState(() {
-                    isSaving = true;
-                    dialogError = null;
-                  });
-                  final repo = ref.read(plannerRepositoryProvider);
-                  final edited = await repo.editTodo(
-                    todo,
-                    text,
-                    gmtOffset: _gmtOffset,
-                    resetHour: _resetHour,
-                    subjectId:
-                        subjectChoice == _kNoSubject ? null : subjectChoice,
-                    updateSubject: true,
-                  );
-                  if (!context.mounted) return;
-                  if (!edited) {
-                    setDialogState(() {
-                      isSaving = false;
-                      dialogError = t.tr('todo_save_failed',
-                          fallback: 'Não foi possível salvar. Tente novamente.');
-                    });
-                    return;
-                  }
-                  Navigator.of(context).pop();
-                  if (mounted) setState(() => _isLoading = true);
-                  await _loadData();
-                }
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
-              child: Text(t.tr('save', fallback: 'Salvar'), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      final text = controller.text.trim();
+                      if (text.isNotEmpty) {
+                        setDialogState(() {
+                          isSaving = true;
+                          dialogError = null;
+                        });
+                        final repo = ref.read(plannerRepositoryProvider);
+                        final edited = await repo.editTodo(
+                          todo,
+                          text,
+                          gmtOffset: _gmtOffset,
+                          resetHour: _resetHour,
+                          subjectId: subjectChoice == _kNoSubject
+                              ? null
+                              : subjectChoice,
+                          updateSubject: true,
+                        );
+                        if (!context.mounted) return;
+                        if (!edited) {
+                          setDialogState(() {
+                            isSaving = false;
+                            dialogError = t.tr('todo_save_failed',
+                                fallback:
+                                    'Não foi possível salvar. Tente novamente.');
+                          });
+                          return;
+                        }
+                        Navigator.of(context).pop();
+                        if (mounted) setState(() => _isLoading = true);
+                        await _loadData();
+                      }
+                    },
+              style:
+                  ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
+              child: Text(t.tr('save', fallback: 'Salvar'),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimary)),
             ),
           ],
         ),
@@ -764,13 +814,15 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: context.appCard,
-          title: Text('${t.tr("delete", fallback: "Delete")} "${todo.title}"?', style: TextStyle(color: context.appTextPrimary)),
+          title: Text('${t.tr("delete", fallback: "Delete")} "${todo.title}"?',
+              style: TextStyle(color: context.appTextPrimary)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                t.tr('delete_todo_confirm', fallback: 'Tem certeza que deseja excluir esta tarefa?'),
+                t.tr('delete_todo_confirm',
+                    fallback: 'Tem certeza que deseja excluir esta tarefa?'),
                 style: TextStyle(color: context.appTextSecondary),
               ),
               if (todo.isRecurring) ...[
@@ -781,8 +833,10 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                   contentPadding: EdgeInsets.zero,
                   activeColor: context.appPrimary,
                   title: Text(
-                    t.tr('delete_only_this_todo', fallback: 'Excluir apenas esta tarefa'),
-                    style: TextStyle(color: context.appTextPrimary, fontSize: 13),
+                    t.tr('delete_only_this_todo',
+                        fallback: 'Excluir apenas esta tarefa'),
+                    style:
+                        TextStyle(color: context.appTextPrimary, fontSize: 13),
                   ),
                   onChanged: (value) => setDialogState(
                     () => deleteAllSeries = value ?? false,
@@ -794,8 +848,10 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                   contentPadding: EdgeInsets.zero,
                   activeColor: context.appPrimary,
                   title: Text(
-                    t.tr('delete_all_series_todos', fallback: 'Excluir todas as tarefas da série'),
-                    style: TextStyle(color: context.appTextPrimary, fontSize: 13),
+                    t.tr('delete_all_series_todos',
+                        fallback: 'Excluir todas as tarefas da série'),
+                    style:
+                        TextStyle(color: context.appTextPrimary, fontSize: 13),
                   ),
                   onChanged: (value) => setDialogState(
                     () => deleteAllSeries = value ?? true,
@@ -837,7 +893,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(t.tr('cancel', fallback: 'Cancelar'), style: TextStyle(color: context.appTextMuted)),
+              child: Text(t.tr('cancel', fallback: 'Cancelar'),
+                  style: TextStyle(color: context.appTextMuted)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -859,7 +916,9 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                 _loadData();
               },
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-              child: Text(t.tr('delete', fallback: 'Excluir'), style: TextStyle(color: Theme.of(context).colorScheme.onError)),
+              child: Text(t.tr('delete', fallback: 'Excluir'),
+                  style:
+                      TextStyle(color: Theme.of(context).colorScheme.onError)),
             ),
           ],
         ),
@@ -908,13 +967,15 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Left Sidebar - Calendar & D-Days
-                Container(
-                  width: 380,
-                  decoration: BoxDecoration(
-                    color: palette.surface,
-                    border: Border(right: BorderSide(color: palette.border)),
-                  ),
+                // Left Sidebar - Calendar & D-Days. Themed by the planner
+                // screen's `containers` surface; the fallback keeps the
+                // palette surface with its right divider.
+                ScreenSurfaceBox(
+                  screenId: ThemeComponentIds.screenPlanner,
+                  surfaceId: ThemeSurfaceIds.containers,
+                  fallbackColor: palette.surface,
+                  fallbackBorder:
+                      Border(right: BorderSide(color: palette.border)),
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
                     child: Column(
@@ -923,7 +984,9 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(t.tr('dday', fallback: 'Seus D-Days'), style: AppTextStyles.titleLarge.copyWith(color: context.appTextPrimary)),
+                            Text(t.tr('dday', fallback: 'Seus D-Days'),
+                                style: AppTextStyles.titleLarge
+                                    .copyWith(color: context.appTextPrimary)),
                             IconButton(
                               icon: Icon(Icons.add_circle_outline,
                                   color: context.appPrimary),
@@ -940,8 +1003,11 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                           child: _ddays.isEmpty
                               ? Center(
                                   child: Text(
-                                    t.tr('dday_empty', fallback: 'Nenhum D-Day cadastrado'),
-                                    style: TextStyle(color: context.appTextMuted, fontSize: 13),
+                                    t.tr('dday_empty',
+                                        fallback: 'Nenhum D-Day cadastrado'),
+                                    style: TextStyle(
+                                        color: context.appTextMuted,
+                                        fontSize: 13),
                                   ),
                                 )
                               : ListView.builder(
@@ -950,41 +1016,48 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                                   itemBuilder: (context, index) {
                                     final dday = _ddays[index];
                                     return GestureDetector(
-                                      onLongPress: () => _confirmDeleteDDay(dday),
+                                      onLongPress: () =>
+                                          _confirmDeleteDDay(dday),
                                       child: Container(
                                         width: 160,
-                                      margin: const EdgeInsets.only(right: 12),
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                      decoration: BoxDecoration(
-                                        color: palette.card,
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                            color: dday.color.withValues(alpha: 0.6)),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            dday.label,
-                                            style: TextStyle(
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.w900,
-                                              color: dday.color,
+                                        margin:
+                                            const EdgeInsets.only(right: 12),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 14, vertical: 10),
+                                        decoration: BoxDecoration(
+                                          color: palette.card,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                              color: dday.color
+                                                  .withValues(alpha: 0.6)),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              dday.label,
+                                              style: TextStyle(
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.w900,
+                                                color: dday.color,
+                                              ),
                                             ),
-                                          ),
-                                          Text(
-                                            dday.title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: context.appTextPrimary,
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 13,
+                                            Text(
+                                              dday.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: context.appTextPrimary,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13,
+                                              ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
+                                          ],
+                                        ),
                                       ),
                                     );
                                   },
@@ -992,7 +1065,10 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                         ),
                         const SizedBox(height: 32),
 
-                        Text(t.tr('calendar', fallback: 'Calendário de Estudos'), style: AppTextStyles.titleLarge.copyWith(color: context.appTextPrimary)),
+                        Text(
+                            t.tr('calendar', fallback: 'Calendário de Estudos'),
+                            style: AppTextStyles.titleLarge
+                                .copyWith(color: context.appTextPrimary)),
                         const SizedBox(height: 12),
 
                         // Mini Calendar View
@@ -1025,8 +1101,10 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    t.tr('todo', fallback: 'Planner de Estudos (To-Do)'),
-                                    style: AppTextStyles.displayMedium.copyWith(color: context.appTextPrimary),
+                                    t.tr('todo',
+                                        fallback: 'Planner de Estudos (To-Do)'),
+                                    style: AppTextStyles.displayMedium.copyWith(
+                                        color: context.appTextPrimary),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -1036,14 +1114,20 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                                     child: Row(
                                       children: [
                                         IconButton(
-                                          icon: Icon(Icons.arrow_back_ios_rounded, size: 16, color: context.appTextMuted),
+                                          icon: Icon(
+                                              Icons.arrow_back_ios_rounded,
+                                              size: 16,
+                                              color: context.appTextMuted),
                                           onPressed: () {
-                                            setState(() => _selectedDate = _selectedDate.subtract(const Duration(days: 1)));
+                                            setState(() => _selectedDate =
+                                                _selectedDate.subtract(
+                                                    const Duration(days: 1)));
                                             _loadData();
                                           },
                                         ),
                                         InkWell(
-                                          key: const ValueKey('planner-date-picker-button'),
+                                          key: const ValueKey(
+                                              'planner-date-picker-button'),
                                           onTap: () async {
                                             final picked = await showDatePicker(
                                               context: context,
@@ -1052,30 +1136,45 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                                               lastDate: DateTime(2030),
                                             );
                                             if (picked != null) {
-                                              setState(() => _selectedDate = picked);
+                                              setState(
+                                                  () => _selectedDate = picked);
                                               _loadData();
                                             }
                                           },
                                           child: Text(
                                             _formatDate(_selectedDate, t),
-                                            style: AppTextStyles.bodyMedium.copyWith(color: context.appPrimary, fontWeight: FontWeight.bold),
+                                            style: AppTextStyles.bodyMedium
+                                                .copyWith(
+                                                    color: context.appPrimary,
+                                                    fontWeight:
+                                                        FontWeight.bold),
                                           ),
                                         ),
                                         IconButton(
-                                          icon: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: context.appTextMuted),
+                                          icon: Icon(
+                                              Icons.arrow_forward_ios_rounded,
+                                              size: 16,
+                                              color: context.appTextMuted),
                                           onPressed: () {
-                                            setState(() => _selectedDate = _selectedDate.add(const Duration(days: 1)));
+                                            setState(() => _selectedDate =
+                                                _selectedDate.add(
+                                                    const Duration(days: 1)));
                                             _loadData();
                                           },
                                         ),
                                         IconButton(
-                                          key: const ValueKey('planner-today-button'),
-                                          icon: Icon(Icons.today_rounded, size: 18, color: context.appTextMuted),
-                                          tooltip: t.tr('today', fallback: 'Hoje'),
+                                          key: const ValueKey(
+                                              'planner-today-button'),
+                                          icon: Icon(Icons.today_rounded,
+                                              size: 18,
+                                              color: context.appTextMuted),
+                                          tooltip:
+                                              t.tr('today', fallback: 'Hoje'),
                                           onPressed: selectedYmd == todayYmd
                                               ? null
                                               : () {
-                                                  setState(() => _selectedDate = DateTime.parse(todayYmd));
+                                                  setState(() => _selectedDate =
+                                                      DateTime.parse(todayYmd));
                                                   _loadData();
                                                 },
                                         ),
@@ -1096,10 +1195,15 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                               ),
-                              icon: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary, size: 18),
+                              icon: Icon(Icons.add,
+                                  color:
+                                      Theme.of(context).colorScheme.onPrimary,
+                                  size: 18),
                               label: Text(t.tr('add', fallback: 'Nova Tarefa'),
                                   style: TextStyle(
-                                      color: Theme.of(context).colorScheme.onPrimary,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onPrimary,
                                       fontWeight: FontWeight.w600)),
                             ),
                           ],
@@ -1139,7 +1243,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Expanded(
                                     child: Text(
@@ -1187,7 +1292,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                                         children: [
                                           Text(
                                             t.tr('todo_load_failed',
-                                                fallback: 'Não foi possível carregar as tarefas.'),
+                                                fallback:
+                                                    'Não foi possível carregar as tarefas.'),
                                             style: TextStyle(
                                                 color: context.appTextPrimary),
                                           ),
@@ -1204,131 +1310,201 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                                       ),
                                     )
                                   : _todos.isEmpty
-                                  ? Center(
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Icons.check_circle_outline,
-                                              size: 48, color: context.appTextMuted),
-                                          const SizedBox(height: 12),
-                                          Text(
-                                            t.tr('alert_todo_add_error', fallback: 'No tasks scheduled for this day.'),
-                                            style: TextStyle(color: context.appTextSecondary),
-                                          ),
-                                          const SizedBox(height: 12),
-                                          ElevatedButton(
-                                            onPressed: _showAddTodoDialog,
-                                            style: ElevatedButton.styleFrom(
-                                                backgroundColor: context.appPrimary),
-                                            child: Text(t.tr('add', fallback: 'Adicionar Tarefa'),
-                                                style: TextStyle(color: context.appTextPrimary)),
-                                          ),
-                                        ],
-                                      ),
-                                    )
-                                  : ListView.builder(
-                                      itemCount: _todos.length,
-                                      itemBuilder: (context, index) {
-                                        final todo = _todos[index];
-
-                                        return Container(
-                                          margin: const EdgeInsets.only(bottom: 12),
-                                          padding: const EdgeInsets.all(16),
-                                          decoration: BoxDecoration(
-                                            color: context.appCard,
-                                            borderRadius: BorderRadius.circular(12),
-                                            border: Border.all(
-                                              color: todo.isCompleted
-                                                  ? context.appBorder
-                                                  : Color(todo.subjectColorInt)
-                                                      .withValues(alpha: 0.5),
-                                            ),
-                                          ),
-                                          child: Row(
+                                      ? Center(
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
-                                              Checkbox(
-                                                value: todo.isCompleted,
-                                                activeColor: context.appPrimary,
-                                                onChanged: (_) => _toggleTodo(todo),
+                                              Icon(Icons.check_circle_outline,
+                                                  size: 48,
+                                                  color: context.appTextMuted),
+                                              const SizedBox(height: 12),
+                                              Text(
+                                                t.tr('alert_todo_add_error',
+                                                    fallback:
+                                                        'No tasks scheduled for this day.'),
+                                                style: TextStyle(
+                                                    color: context
+                                                        .appTextSecondary),
                                               ),
-                                              const SizedBox(width: 8),
-                                              Container(
-                                                width: 10,
-                                                height: 10,
-                                                decoration: BoxDecoration(
-                                                  color: Color(todo.subjectColorInt),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Row(
-                                                      children: [
-                                                        Flexible(
-                                                          child: Text(
-                                                            todo.title,
-                                                            style: TextStyle(
-                                                              color: todo.isCompleted
-                                                                  ? context.appTextMuted
-                                                                  : context.appTextPrimary,
-                                                              fontSize: 15,
-                                                              fontWeight: FontWeight.w600,
-                                                              decoration: todo.isCompleted
-                                                                  ? TextDecoration.lineThrough
-                                                                  : null,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                        if (todo.isRecurring)
-                                                          Padding(
-                                                            padding: EdgeInsets.only(left: 6),
-                                                            child: Icon(Icons.sync_rounded,
-                                                                size: 15, color: context.appPrimary),
-                                                          ),
-                                                      ],
-                                                    ),
-                                                    const SizedBox(height: 2),
-                                                    Text(
-                                                      todo.subjectTitle,
-                                                      style: TextStyle(
-                                                          color: context.appTextMuted,
-                                                          fontSize: 12),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  IconButton(
-                                                    icon: Icon(Icons.play_arrow_rounded, color: context.appTextSecondary, size: 18),
-                                                    tooltip: todo.isCompleted
-                                                        ? t.tr('todo_completed_start_disabled',
-                                                            fallback: 'Tarefa concluída não pode iniciar estudo')
-                                                        : t.tr('todo_start_study', fallback: 'Iniciar estudo'),
-                                                    onPressed: todo.isCompleted ? null : () => _startTodoStudy(todo),
-                                                  ),
-                                                  IconButton(
-                                                    icon: Icon(Icons.edit, color: context.appTextSecondary, size: 18),
-                                                    tooltip: t.tr('edit', fallback: 'Editar Tarefa'),
-                                                    onPressed: () => _showEditTodoDialog(todo),
-                                                  ),
-                                                  IconButton(
-                                                    icon: Icon(Icons.delete_outline, color: AppColors.error, size: 18),
-                                                    tooltip: t.tr('delete', fallback: 'Excluir Tarefa'),
-                                                    onPressed: () => _deleteTodo(todo),
-                                                  ),
-                                                ],
+                                              const SizedBox(height: 12),
+                                              ElevatedButton(
+                                                onPressed: _showAddTodoDialog,
+                                                style: ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        context.appPrimary),
+                                                child: Text(
+                                                    t.tr('add',
+                                                        fallback:
+                                                            'Adicionar Tarefa'),
+                                                    style: TextStyle(
+                                                        color: context
+                                                            .appTextPrimary)),
                                               ),
                                             ],
                                           ),
-                                        );
-                                      },
-                                    ),
+                                        )
+                                      : ListView.builder(
+                                          itemCount: _todos.length,
+                                          itemBuilder: (context, index) {
+                                            final todo = _todos[index];
+
+                                            return Container(
+                                              margin: const EdgeInsets.only(
+                                                  bottom: 12),
+                                              padding: const EdgeInsets.all(16),
+                                              decoration: BoxDecoration(
+                                                color: context.appCard,
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                                border: Border.all(
+                                                  color: todo.isCompleted
+                                                      ? context.appBorder
+                                                      : Color(todo
+                                                              .subjectColorInt)
+                                                          .withValues(
+                                                              alpha: 0.5),
+                                                ),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Checkbox(
+                                                    value: todo.isCompleted,
+                                                    activeColor:
+                                                        context.appPrimary,
+                                                    onChanged: (_) =>
+                                                        _toggleTodo(todo),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    decoration: BoxDecoration(
+                                                      color: Color(
+                                                          todo.subjectColorInt),
+                                                      shape: BoxShape.circle,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            Flexible(
+                                                              child: Text(
+                                                                todo.title,
+                                                                style:
+                                                                    TextStyle(
+                                                                  color: todo
+                                                                          .isCompleted
+                                                                      ? context
+                                                                          .appTextMuted
+                                                                      : context
+                                                                          .appTextPrimary,
+                                                                  fontSize: 15,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                  decoration: todo
+                                                                          .isCompleted
+                                                                      ? TextDecoration
+                                                                          .lineThrough
+                                                                      : null,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            if (todo
+                                                                .isRecurring)
+                                                              Padding(
+                                                                padding: EdgeInsets
+                                                                    .only(
+                                                                        left:
+                                                                            6),
+                                                                child: Icon(
+                                                                    Icons
+                                                                        .sync_rounded,
+                                                                    size: 15,
+                                                                    color: context
+                                                                        .appPrimary),
+                                                              ),
+                                                          ],
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 2),
+                                                        Text(
+                                                          todo.subjectTitle,
+                                                          style: TextStyle(
+                                                              color: context
+                                                                  .appTextMuted,
+                                                              fontSize: 12),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      IconButton(
+                                                        icon: Icon(
+                                                            Icons
+                                                                .play_arrow_rounded,
+                                                            color: context
+                                                                .appTextSecondary,
+                                                            size: 18),
+                                                        tooltip: todo
+                                                                .isCompleted
+                                                            ? t.tr(
+                                                                'todo_completed_start_disabled',
+                                                                fallback:
+                                                                    'Tarefa concluída não pode iniciar estudo')
+                                                            : t.tr(
+                                                                'todo_start_study',
+                                                                fallback:
+                                                                    'Iniciar estudo'),
+                                                        onPressed: todo
+                                                                .isCompleted
+                                                            ? null
+                                                            : () =>
+                                                                _startTodoStudy(
+                                                                    todo),
+                                                      ),
+                                                      IconButton(
+                                                        icon: Icon(Icons.edit,
+                                                            color: context
+                                                                .appTextSecondary,
+                                                            size: 18),
+                                                        tooltip: t.tr('edit',
+                                                            fallback:
+                                                                'Editar Tarefa'),
+                                                        onPressed: () =>
+                                                            _showEditTodoDialog(
+                                                                todo),
+                                                      ),
+                                                      IconButton(
+                                                        icon: Icon(
+                                                            Icons
+                                                                .delete_outline,
+                                                            color:
+                                                                AppColors.error,
+                                                            size: 18),
+                                                        tooltip: t.tr('delete',
+                                                            fallback:
+                                                                'Excluir Tarefa'),
+                                                        onPressed: () =>
+                                                            _deleteTodo(todo),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                          },
+                                        ),
                         ),
                       ],
                     ),

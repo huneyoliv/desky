@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/theme/theme_palette.dart';
+import '../../core/theme/resolved_wallpaper.dart';
 import '../../features/auth/auth_notifier.dart';
 import '../../features/notifications/widgets/notification_bell.dart';
 import 'global_theme_background.dart';
@@ -53,8 +54,13 @@ class ClassicTopTabs extends ConsumerWidget {
     final navigationTransparent =
         previewMode ? true : ref.watch(customNavigationTransparentProvider);
 
-    final topSurfaceSpec =
-        previewMode ? null : ref.watch(topBarSurfaceProvider);
+    final topSurfaceSpec = previewMode
+        ? null
+        : ref.watch(
+            topBarSurfaceForScreenProvider(
+              themeScreenIdForRoute(currentRoute),
+            ),
+          );
     return _topTabsGlass(
       surface: topSurfaceSpec,
       fallbackColor: palette.surface,

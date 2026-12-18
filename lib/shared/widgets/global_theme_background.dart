@@ -58,11 +58,27 @@ final navigationBarSurfaceProvider = Provider<ThemeSurface?>((ref) {
   return spec?.surfaces[ThemeSurfaceIds.navigationBar];
 });
 
+/// Screen-scoped navigationBar surface: per-screen overrides
+/// (`screenOverrides[screenId]['surface.navigationBar']`) win over the global
+/// surface, so each screen can diverge from the theme. Null for presets.
+final navigationBarSurfaceForScreenProvider =
+    Provider.family<ThemeSurface?, String>((ref, screenId) {
+  final spec = ref.watch(activeSpecProvider).valueOrNull;
+  return spec?.surfaceFor(ThemeSurfaceIds.navigationBar, screenId: screenId);
+});
+
 /// Resolves the ThemeSurface for the top bar from the active spec.
 /// Returns null for presets and when no spec defines a topBar surface.
 final topBarSurfaceProvider = Provider<ThemeSurface?>((ref) {
   final spec = ref.watch(activeSpecProvider).valueOrNull;
   return spec?.surfaces[ThemeSurfaceIds.topBar];
+});
+
+/// Screen-scoped topBar surface, same precedence as the navigation bar one.
+final topBarSurfaceForScreenProvider =
+    Provider.family<ThemeSurface?, String>((ref, screenId) {
+  final spec = ref.watch(activeSpecProvider).valueOrNull;
+  return spec?.surfaceFor(ThemeSurfaceIds.topBar, screenId: screenId);
 });
 
 final activeWallpaperFileProvider = FutureProvider.family<File?, String>(

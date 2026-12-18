@@ -481,6 +481,43 @@ class ThemeSurface {
               .toList(growable: false),
     );
   }
+
+  /// Copy with the given fields replaced. Null keeps the previous value;
+  /// [clearGradient] removes the gradient (which null alone cannot express).
+  ThemeSurface copyWith(
+      {SurfaceStyle? style,
+      String? fillColor,
+      double? fillOpacity,
+      double? blurSigma,
+      String? tintColor,
+      double? tintOpacity,
+      String? borderColor,
+      double? borderOpacity,
+      double? borderWidth,
+      double? radius,
+      String? shadowColor,
+      double? shadowOpacity,
+      double? shadowBlur,
+      List<String>? gradient,
+      bool clearGradient = false}) {
+    return ThemeSurface(
+        style: style ?? this.style,
+        fillColor: fillColor ?? this.fillColor,
+        fillOpacity: fillOpacity ?? this.fillOpacity,
+        blurSigma: blurSigma ?? this.blurSigma,
+        tintColor: tintColor ?? this.tintColor,
+        tintOpacity: tintOpacity ?? this.tintOpacity,
+        borderColor: borderColor ?? this.borderColor,
+        borderOpacity: borderOpacity ?? this.borderOpacity,
+        borderWidth: borderWidth ?? this.borderWidth,
+        radius: radius ?? this.radius,
+        shadowColor: shadowColor ?? this.shadowColor,
+        shadowOpacity: shadowOpacity ?? this.shadowOpacity,
+        shadowBlur: shadowBlur ?? this.shadowBlur,
+        gradient: clearGradient
+            ? null
+            : (gradient ?? this.gradient?.toList(growable: false)));
+  }
 }
 
 /// Wallpaper definition with image/video effects and per-screen overrides.
@@ -643,11 +680,124 @@ class ThemeSpec {
     return overrides[componentId]?[property];
   }
 
+  /// Effective [TextStyleSpec] for [role], honoring the screen-scoped
+  /// typography override before the global role style. Null when the role is
+  /// not customized for this screen (or globally).
+  TextStyleSpec? typographyFor(TypographyRole role, {String? screenId}) {
+    if (screenId != null) {
+      final scoped = screenOverrides[screenId]?['typography']?[role.name];
+      if (scoped is Map) {
+        return TextStyleSpec.fromManifest(scoped);
+      }
+    }
+    return typography[role];
+  }
+
+  /// Copy with [style] set (or removed when null) for [role]. Without
+  /// [screenId] the global typography map is edited; with [screenId] the
+  /// change lives under `screenOverrides[screenId]['typography'][role]`, so
+  /// one screen can diverge from the theme's typography.
+  ThemeSpec withTypographyOverride(TypographyRole role, TextStyleSpec? style,
+      {String? screenId}) {
+    if (screenId == null) {
+      return withTypographyRole(role, style);
+    }
+    final screenMap = Map<String, Map<String, Object>>.of(
+        screenOverrides[screenId] ?? const <String, Map<String, Object>>{});
+    final properties = Map<String, Object>.of(
+        screenMap['typography'] ?? const <String, Object>{});
+    if (style == null) {
+      properties.remove(role.name);
+    } else {
+      properties[role.name] = style.toManifest();
+    }
+    if (properties.isEmpty) {
+      screenMap.remove('typography');
+    } else {
+      screenMap['typography'] = properties;
+    }
+    final nextScreenOverrides =
+        Map<String, Map<String, Map<String, Object>>>.of(screenOverrides);
+    if (screenMap.isEmpty) {
+      nextScreenOverrides.remove(screenId);
+    } else {
+      nextScreenOverrides[screenId] = screenMap;
+    }
+    return copyWith(screenOverrides: nextScreenOverrides);
+  }
+
+  /// Effective [ThemeSurface] for [surfaceId], honoring the screen-scoped
+  /// override in [screenOverrides] before the global [surfaces] entry.
+  ///
+  /// Before this accessor existed the schema carried per-screen component
+  /// overrides that NOTHING consumed: the shell always rendered the global
+  /// surface, so "customize each screen" stopped at the wallpaper.
+  ThemeSurface? surfaceFor(String surfaceId, {String? screenId}) {
+    if (screenId != null) {
+      final scoped = screenOverrides[screenId]?[surfaceId]?['surface'];
+      if (scoped is Map) {
+        return ThemeSurface.fromManifest(scoped);
+      }
+    }
+    return surfaces[surfaceId];
+  }
+
+  /// Copy with [surface] set (or removed when null) for [surfaceId].
+  ///
+  /// Without [screenId] the GLOBAL surface map is edited, exactly like the
+  /// original editors. With [screenId] the change is stored under
+  /// `screenOverrides[screenId][surfaceId]['surface']`, leaving the global
+  /// surface untouched, so each screen can diverge from the theme.
+  ThemeSpec withSurfaceOverride(String surfaceId, ThemeSurface? surface,
+      {String? screenId}) {
+    if (screenId == null) {
+      final next = Map<String, ThemeSurface>.of(surfaces);
+      if (surface == null) {
+        next.remove(surfaceId);
+      } else {
+        next[surfaceId] = surface;
+      }
+      return copyWith(surfaces: next);
+    }
+    final screenMap = Map<String, Map<String, Object>>.of(
+        screenOverrides[screenId] ?? const <String, Map<String, Object>>{});
+    final properties = Map<String, Object>.of(
+        screenMap[surfaceId] ?? const <String, Object>{});
+    if (surface == null) {
+      properties.remove('surface');
+    } else {
+      properties['surface'] = surface.toManifest();
+    }
+    if (properties.isEmpty) {
+      screenMap.remove(surfaceId);
+    } else {
+      screenMap[surfaceId] = properties;
+    }
+    final nextScreenOverrides =
+        Map<String, Map<String, Map<String, Object>>>.of(screenOverrides);
+    if (screenMap.isEmpty) {
+      nextScreenOverrides.remove(screenId);
+    } else {
+      nextScreenOverrides[screenId] = screenMap;
+    }
+    return copyWith(screenOverrides: nextScreenOverrides);
+  }
+
+  /// Returns a copy with the given fields replaced.
+  ///
+  /// Every editable field is covered on purpose: before this, palette,
+  /// typography and wallpaper could only be changed by hand-building a new
+  /// [ThemeSpec], which silently dropped [paletteBrightness] on every call.
   ThemeSpec copyWith(
       {String? name,
       String? author,
       String? description,
       int? version,
+      String? basePresetId,
+      Map<String, String>? palette,
+      String? paletteBrightness,
+      Map<TypographyRole, TextStyleSpec>? typography,
+      ThemeWallpaper? wallpaper,
       Map<String, ThemeSurface>? surfaces,
       Map<String, Map<String, Object>>? overrides,
       Map<String, Map<String, Map<String, Object>>>? screenOverrides}) {
@@ -657,15 +807,36 @@ class ThemeSpec {
         author: author ?? this.author,
         description: description ?? this.description,
         version: version ?? this.version,
-        basePresetId: basePresetId,
-        palette: palette,
-        typography: typography,
-        wallpaper: wallpaper,
+        basePresetId: basePresetId ?? this.basePresetId,
+        palette: palette ?? this.palette,
+        typography: typography ?? this.typography,
+        wallpaper: wallpaper ?? this.wallpaper,
         surfaces: surfaces ?? this.surfaces,
         overrides: overrides ?? this.overrides,
         screenOverrides: screenOverrides ?? this.screenOverrides,
-        paletteBrightness: paletteBrightness,
+        paletteBrightness: paletteBrightness ?? this.paletteBrightness,
         sourceSchemaVersion: sourceSchemaVersion);
+  }
+
+  /// Copy with one palette token replaced. Unknown or malformed colors throw,
+  /// so the Studio cannot write a spec that fails validation on reload.
+  ThemeSpec withPaletteColor(String token, String hexColor) {
+    if (!themeSpecPaletteColorKeys.contains(token)) {
+      throw ThemeSpecValidationException('Unknown palette token: $token');
+    }
+    return copyWith(palette: <String, String>{...palette, token: hexColor});
+  }
+
+  /// Copy with one typography role replaced (or removed when [style] is null
+  /// and [keepExisting] is false).
+  ThemeSpec withTypographyRole(TypographyRole role, TextStyleSpec? style) {
+    final next = Map<TypographyRole, TextStyleSpec>.of(typography);
+    if (style == null) {
+      next.remove(role);
+    } else {
+      next[role] = style;
+    }
+    return copyWith(typography: next);
   }
 
   Map<String, Object?> toManifest() => <String, Object?>{

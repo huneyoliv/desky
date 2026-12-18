@@ -10,6 +10,7 @@ import '../../data/repositories/notification_repository.dart';
 import '../../features/notifications/widgets/notification_bell.dart';
 import '../../features/timer/timer_notifier.dart';
 import '../../core/cdn/cdn_resolver.dart';
+import '../../core/theme/resolved_wallpaper.dart';
 import 'global_theme_background.dart';
 import '../../core/theme/resolved_surface.dart';
 import '../../core/theme/theme_spec.dart';
@@ -120,8 +121,15 @@ class SidebarNav extends ConsumerWidget {
     // Theme Studio: when the active spec defines a navigationBar surface,
     // render the sidebar as a glass surface (backdrop blur, fill, tint,
     // border) over the global wallpaper instead of a simple solid color.
-    final navSurfaceSpec =
-        previewMode ? null : ref.watch(navigationBarSurfaceProvider);
+    // The surface is resolved for THIS screen, so a screen-scoped override
+    // wins over the global one (per-screen theming).
+    final navSurfaceSpec = previewMode
+        ? null
+        : ref.watch(
+            navigationBarSurfaceForScreenProvider(
+              themeScreenIdForRoute(currentRoute),
+            ),
+          );
 
     return _sidebarGlass(
       navSurfaceSpec: navSurfaceSpec,

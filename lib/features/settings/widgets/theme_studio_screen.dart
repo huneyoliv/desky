@@ -6,9 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/theme_component_ids.dart';
 import '../../../core/theme/theme_spec.dart';
+import '../../../core/localization/app_translation.dart';
 import '../theme_notifier.dart';
 import '../theme_studio_controller.dart';
+import 'studio_palette_editor.dart';
+import 'studio_screens.dart';
 import 'studio_surface_editor.dart';
+import 'studio_typography_editor.dart';
 import 'studio_wallpaper_editor.dart';
 import 'theme_studio_preview.dart';
 
@@ -33,6 +37,11 @@ class ThemeStudioScreen extends ConsumerStatefulWidget {
 class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
   late final ThemeStudioController _controller;
   late final void Function() _removeStateListener;
+
+  /// Which screen the preview renders and which screen the wallpaper editor
+  /// scopes its per-screen override to. Kept in screen state (not in the
+  /// spec) because it is pure editor UI, never exported.
+  String _previewScreenId = ThemeComponentIds.screenTimer;
 
   @override
   void initState() {
@@ -59,6 +68,7 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
   Widget build(BuildContext context) {
     final state = _controller.view;
     final draft = state.spec;
+    final t = ref.watch(appTranslationProvider);
     return ProviderScope(
       overrides: [
         themeStudioDraftProvider.overrideWith((ref) => _controller),
@@ -80,33 +90,37 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
               ),
             IconButton(
               icon: const Icon(Icons.undo),
-              tooltip: 'Desfazer',
+              tooltip: t.tr('undo', fallback: 'Desfazer'),
               onPressed: state.canUndo && !state.busy ? _controller.undo : null,
             ),
             IconButton(
               icon: const Icon(Icons.redo),
-              tooltip: 'Refazer',
+              tooltip: t.tr('redo', fallback: 'Refazer'),
               onPressed: state.canRedo && !state.busy ? _controller.redo : null,
             ),
             const SizedBox(width: 8),
             FilledButton(
               onPressed:
                   state.dirty && !state.busy ? () => _save(context) : null,
-              child: const Text('Salvar'),
+              child: Text(t.tr('save', fallback: 'Salvar')),
             ),
             const SizedBox(width: 8),
             OutlinedButton(
               onPressed: state.busy ? null : () => _apply(context),
-              child: const Text('Aplicar'),
+              // Not the app-wide `apply` key: its core fallback is the group
+              // action "Definir para este Grupo", which overflowed the bar.
+              child: Text(t.tr('studio_apply', fallback: 'Aplicar')),
             ),
             const SizedBox(width: 8),
             TextButton(
               onPressed: state.busy ? null : () => _export(context),
-              child: const Text('Exportar .dky'),
+              child: Text(
+                t.tr('studio_export_dky', fallback: 'Exportar .dky'),
+              ),
             ),
             IconButton(
               icon: const Icon(Icons.close),
-              tooltip: 'Sair do editor',
+              tooltip: t.tr('studio_exit_editor', fallback: 'Sair do editor'),
               onPressed:
                   state.busy ? null : () => Navigator.of(context).maybePop(),
             ),
@@ -126,7 +140,8 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     _MetadataField(
-                      label: 'Nome do tema',
+                      label:
+                          t.tr('studio_theme_name', fallback: 'Nome do tema'),
                       initial: draft.name,
                       width: 180,
                       enabled: !state.busy,
@@ -137,7 +152,7 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
                       ),
                     ),
                     _MetadataField(
-                      label: 'Autor',
+                      label: t.tr('author', fallback: 'Autor'),
                       initial: draft.author,
                       width: 140,
                       enabled: !state.busy,
@@ -148,17 +163,97 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
                       ),
                     ),
                     Text(
-                      'Base: ${draft.basePresetId}',
+                      t.tr(
+                        'studio_base_preset',
+                        args: [draft.basePresetId],
+                        fallback: 'Base: ${draft.basePresetId}',
+                      ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     if (state.dirty)
                       Text(
-                        'Não salvo',
+                        t.tr('studio_unsaved', fallback: 'Não salvo'),
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                           fontSize: 12,
                         ),
                       ),
+                    const SizedBox(width: 4),
+                    ActionChip(
+                      avatar: const Icon(Icons.palette_outlined, size: 16),
+                      label: Text(t.tr('studio_tab_colors', fallback: 'Cores')),
+                      tooltip: t.tr(
+                        'studio_tab_colors_tooltip',
+                        fallback: 'Editar a paleta do tema',
+                      ),
+                      onPressed: state.busy
+                          ? null
+                          : () => _controller
+                              .select(ThemeComponentIds.paletteColors),
+                    ),
+                    ActionChip(
+                      avatar: const Icon(Icons.text_fields, size: 16),
+                      label: Text(
+                        t.tr('studio_tab_typography', fallback: 'Tipografia'),
+                      ),
+                      tooltip: t.tr(
+                        'studio_tab_typography_tooltip',
+                        fallback: 'Editar todos os papéis de tipografia',
+                      ),
+                      onPressed: state.busy
+                          ? null
+                          : () => _controller
+                              .select(ThemeComponentIds.typographyRoles),
+                    ),
+                    ActionChip(
+                      avatar: const Icon(Icons.extension_outlined, size: 16),
+                      label: Text(
+                        t.tr('studio_tab_resources', fallback: 'Recursos'),
+                      ),
+                      tooltip: t.tr(
+                        'studio_tab_resources_tooltip',
+                        fallback: 'Ver e remover recursos importados',
+                      ),
+                      onPressed: state.busy
+                          ? null
+                          : () => _controller.select(
+                                ThemeComponentIds.studioResources,
+                              ),
+                    ),
+                    // Per-screen overrides were unreachable before: both the
+                    // preview and the wallpaper editor were pinned to the
+                    // timer screen. This selector drives both.
+                    SizedBox(
+                      width: 190,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _previewScreenId,
+                        isDense: true,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: t.tr(
+                            'studio_preview_screen',
+                            fallback: 'Tela da prévia',
+                          ),
+                          isDense: true,
+                        ),
+                        items: [
+                          for (final id in studioScreenIds)
+                            DropdownMenuItem(
+                              value: id,
+                              child: Text(
+                                studioScreenLabel(id, t),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: state.busy
+                            ? null
+                            : (id) {
+                                if (id == null) return;
+                                setState(() => _previewScreenId = id);
+                              },
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -171,9 +266,7 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
                       padding: const EdgeInsets.all(16),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: const ThemeStudioPreview(
-                          screenId: ThemeComponentIds.screenTimer,
-                        ),
+                        child: ThemeStudioPreview(screenId: _previewScreenId),
                       ),
                     ),
                   ),
@@ -181,7 +274,10 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
                     width: 340,
                     child: AbsorbPointer(
                       absorbing: state.busy,
-                      child: _ContextualPanel(state: state),
+                      child: _ContextualPanel(
+                        state: state,
+                        previewScreenId: _previewScreenId,
+                      ),
                     ),
                   ),
                 ],
@@ -195,6 +291,7 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
 
   Future<void> _save(BuildContext context) async {
     final store = ref.read(customThemeStoreProvider);
+    final t = ref.read(appTranslationProvider);
     final revision = _controller.revision;
     var savedName = _controller.spec.name;
     try {
@@ -209,15 +306,31 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
         SnackBar(
           content: Text(
             saved
-                ? 'Tema salvo: $savedName'
-                : 'Revisão salva; alterações recentes continuam pendentes.',
+                ? t.tr(
+                    'studio_saved',
+                    args: [savedName],
+                    fallback: 'Tema salvo: $savedName',
+                  )
+                : t.tr(
+                    'studio_saved_revision',
+                    fallback: 'Revisão salva; alterações recentes continuam '
+                        'pendentes.',
+                  ),
           ),
         ),
       );
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao salvar: $error')),
+          SnackBar(
+            content: Text(
+              t.tr(
+                'studio_save_error',
+                args: ['$error'],
+                fallback: 'Erro ao salvar: $error',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -226,6 +339,7 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
   Future<void> _apply(BuildContext context) async {
     final store = ref.read(customThemeStoreProvider);
     final themeNotifier = ref.read(themeNotifierProvider.notifier);
+    final t = ref.read(appTranslationProvider);
     final revision = _controller.revision;
     var applied = false;
     try {
@@ -248,16 +362,32 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
           content: Text(
             applied
                 ? (saved
-                    ? 'Tema aplicado.'
-                    : 'Revisão aplicada; alterações recentes continuam pendentes.')
-                : 'O rascunho mudou; a revisão anterior não foi aplicada.',
+                    ? t.tr('studio_applied', fallback: 'Tema aplicado.')
+                    : t.tr(
+                        'studio_applied_revision',
+                        fallback: 'Revisão aplicada; alterações recentes '
+                            'continuam pendentes.',
+                      ))
+                : t.tr(
+                    'studio_apply_stale',
+                    fallback: 'O rascunho mudou; a revisão anterior não foi '
+                        'aplicada.',
+                  ),
           ),
         ),
       );
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao aplicar: $error')),
+          SnackBar(
+            content: Text(
+              t.tr(
+                'studio_apply_error',
+                args: ['$error'],
+                fallback: 'Erro ao aplicar: $error',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -265,13 +395,14 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
 
   Future<void> _export(BuildContext context) async {
     final store = ref.read(customThemeStoreProvider);
+    final t = ref.read(appTranslationProvider);
     var exported = false;
     try {
       final ran = await _controller.runExclusive((snapshot) async {
         final safeName =
             snapshot.spec.name.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
         final destination = await FilePicker.saveFile(
-          dialogTitle: 'Exportar tema',
+          dialogTitle: t.tr('studio_export_title', fallback: 'Exportar tema'),
           fileName: '$safeName.dky',
         );
         if (destination == null ||
@@ -288,12 +419,24 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
       });
       if (!ran || !exported || !context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pacote .dky exportado')),
+        SnackBar(
+          content: Text(
+            t.tr('studio_exported', fallback: 'Pacote .dky exportado'),
+          ),
+        ),
       );
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao exportar: $error')),
+          SnackBar(
+            content: Text(
+              t.tr(
+                'studio_export_error',
+                args: ['$error'],
+                fallback: 'Erro ao exportar: $error',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -377,38 +520,124 @@ class _MetadataFieldState extends ConsumerState<_MetadataField> {
 
 /// Right panel: switches the editor by selected component id.
 class _ContextualPanel extends ConsumerWidget {
-  const _ContextualPanel({required this.state});
+  const _ContextualPanel({
+    required this.state,
+    required this.previewScreenId,
+  });
   final ThemeStudioState state;
+  final String previewScreenId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selection = state.selection;
+    final t = ref.watch(appTranslationProvider);
     Widget body;
     String title;
     switch (selection) {
       case ThemeComponentIds.sidebarContainer:
-        title = 'Barra lateral';
-        body = const SurfaceEditor(surfaceId: ThemeSurfaceIds.navigationBar);
+        title = t.tr('studio_panel_sidebar', fallback: 'Barra lateral');
+        body = SurfaceEditor(
+          surfaceId: ThemeSurfaceIds.navigationBar,
+          screenId: previewScreenId,
+        );
         break;
       case ThemeComponentIds.topTabsContainer:
-        title = 'Barra superior';
-        body = const SurfaceEditor(surfaceId: ThemeSurfaceIds.topBar);
+        title = t.tr('studio_panel_top_bar', fallback: 'Barra superior');
+        body = SurfaceEditor(
+          surfaceId: ThemeSurfaceIds.topBar,
+          screenId: previewScreenId,
+        );
         break;
       case ThemeComponentIds.timerDigits:
-        title = 'Cronômetro (tipografia)';
-        body = const _TimerTypographyEditor();
+        title = t.tr(
+          'studio_panel_timer_typography',
+          fallback: 'Cronômetro (tipografia)',
+        );
+        body = TypographyEditor(
+          initialRole: TypographyRole.timer,
+          screenId: previewScreenId,
+        );
         break;
       case ThemeComponentIds.timerStartButton:
-        title = 'Botão INICIAR';
-        body = const SurfaceEditor(surfaceId: ThemeSurfaceIds.cards);
+        title = t.tr('studio_panel_start_button', fallback: 'Botão INICIAR');
+        body = SurfaceEditor(
+          surfaceId: ThemeSurfaceIds.cards,
+          screenId: previewScreenId,
+        );
         break;
       case ThemeComponentIds.backgroundWallpaper:
-        title = 'Fundo e wallpaper';
-        body = const WallpaperEditor(screenId: ThemeComponentIds.screenTimer);
+        title = t.tr(
+          'studio_panel_wallpaper',
+          fallback: 'Fundo e wallpaper',
+        );
+        body = WallpaperEditor(screenId: previewScreenId);
+        break;
+      case ThemeComponentIds.paletteColors:
+        title = t.tr('studio_panel_colors', fallback: 'Cores do tema');
+        body = const PaletteEditor();
+        break;
+      case ThemeComponentIds.typographyRoles:
+        title = t.tr('studio_panel_typography', fallback: 'Tipografia');
+        body = TypographyEditor(
+          initialRole: TypographyRole.app,
+          screenId: previewScreenId,
+        );
+        break;
+      case ThemeComponentIds.dialogsContainer:
+        title = t.tr('studio_panel_dialogs', fallback: 'Diálogos');
+        body = SurfaceEditor(
+          surfaceId: ThemeSurfaceIds.dialogs,
+          screenId: previewScreenId,
+        );
+        break;
+      case ThemeComponentIds.fieldsInput:
+        title = t.tr('studio_panel_fields', fallback: 'Campos de texto');
+        body = SurfaceEditor(
+          surfaceId: ThemeSurfaceIds.fields,
+          screenId: previewScreenId,
+        );
+        break;
+      case ThemeComponentIds.cardsContainer:
+      case ThemeComponentIds.buttonsPrimary:
+        title = t.tr(
+          'studio_panel_cards_buttons',
+          fallback: 'Cartões e botões',
+        );
+        body = SurfaceEditor(
+          surfaceId: ThemeSurfaceIds.cards,
+          screenId: previewScreenId,
+        );
+        break;
+      case ThemeComponentIds.buttonsSecondary:
+        title = t.tr(
+          'studio_panel_secondary_buttons',
+          fallback: 'Botões secundários',
+        );
+        body = SurfaceEditor(
+          surfaceId: ThemeSurfaceIds.containers,
+          screenId: previewScreenId,
+        );
+        break;
+      case ThemeComponentIds.appBarTitle:
+        title = t.tr('studio_panel_title', fallback: 'Título da barra');
+        body = SurfaceEditor(
+          surfaceId: ThemeSurfaceIds.titleBar,
+          screenId: previewScreenId,
+        );
+        break;
+      case ThemeComponentIds.studioResources:
+        title = t.tr(
+          'studio_panel_resources',
+          fallback: 'Recursos importados',
+        );
+        body = const _ResourcesPanel();
         break;
       default:
-        title = 'Componentes e recursos';
-        body = const _ResourcesPanel();
+        title = t.tr(
+          'studio_panel_components',
+          fallback: 'Componentes do tema',
+        );
+        body = const _NoSelectionPanel();
     }
     return Card(
       margin: const EdgeInsets.all(12),
@@ -435,15 +664,19 @@ class _ResourcesPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final resources = ref.watch(studioResourcesProvider);
     final draft = ref.watch(themeStudioDraftProvider).spec;
+    final t = ref.watch(appTranslationProvider);
     final entries = resources.entries.toList(growable: false)
       ..sort((a, b) => a.key.compareTo(b.key));
     if (entries.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
+      return Padding(
+        padding: const EdgeInsets.all(16),
         child: Text(
-          'Clique em um componente da prévia para editar suas '
-          'propriedades, ou importe imagens/vídeos no painel de Fundo '
-          'e fontes no painel do Cronômetro.',
+          t.tr(
+            'studio_resources_empty',
+            fallback: 'Clique em um componente da prévia para editar suas '
+                'propriedades, ou importe imagens/vídeos no painel de Fundo '
+                'e fontes no painel do Cronômetro.',
+          ),
         ),
       );
     }
@@ -466,12 +699,15 @@ class _ResourcesPanel extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
             ),
             subtitle: Text(
-              _usageLabel(draft, entry),
+              _usageLabel(t, draft, entry),
               style: const TextStyle(fontSize: 11),
             ),
             trailing: IconButton(
               icon: const Icon(Icons.delete_outline, size: 18),
-              tooltip: 'Remover recurso',
+              tooltip: t.tr(
+                'studio_remove_resource',
+                fallback: 'Remover recurso',
+              ),
               onPressed: () => ref
                   .read(themeStudioDraftProvider.notifier)
                   .removeResource(entry.key),
@@ -481,219 +717,94 @@ class _ResourcesPanel extends ConsumerWidget {
     );
   }
 
-  String _usageLabel(ThemeSpec draft, MapEntry<String, Uint8List> entry) {
+  String _usageLabel(
+    AppTranslation t,
+    ThemeSpec draft,
+    MapEntry<String, Uint8List> entry,
+  ) {
     final size = '${(entry.value.length / 1024).toStringAsFixed(0)} KB';
-    final usage =
-        studioSpecUsesResource(draft, entry.key) ? 'em uso' : 'não utilizado';
+    final usage = studioSpecUsesResource(draft, entry.key)
+        ? t.tr('studio_in_use', fallback: 'em uso')
+        : t.tr('studio_unused', fallback: 'não utilizado');
     return '$size · $usage';
   }
 }
 
-/// Edits the timer typography role of the draft (font, color, size, outline).
-class _TimerTypographyEditor extends ConsumerWidget {
-  const _TimerTypographyEditor();
+/// Shown when nothing specific is selected: explains the three entry points
+/// instead of silently reusing another editor's panel.
+class _NoSelectionPanel extends ConsumerWidget {
+  const _NoSelectionPanel();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final spec = ref
-            .watch(themeStudioDraftProvider)
-            .spec
-            .typography[TypographyRole.timer] ??
-        const TextStyleSpec();
+    final theme = Theme.of(context);
+    final controller = ref.read(themeStudioDraftProvider.notifier);
+    final t = ref.watch(appTranslationProvider);
     return ListView(
       shrinkWrap: true,
       children: [
-        OutlinedButton.icon(
-          icon: const Icon(Icons.text_fields),
-          label: const Text('Importar fonte (TTF/OTF)'),
-          onPressed: () => _importFont(ref),
+        Text(
+          t.tr(
+            'studio_no_selection_hint',
+            fallback: 'Selecione um componente na prévia para editar '
+                'superfícies, ou use os atalhos abaixo.',
+          ),
+          style: theme.textTheme.bodySmall,
         ),
-        if (spec.fontAssetId != null) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text(
-              'Fonte: ${spec.fontAssetId}',
-              style: Theme.of(context).textTheme.bodySmall,
+        const SizedBox(height: 8),
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.palette_outlined),
+          title: Text(t.tr('studio_panel_colors', fallback: 'Cores do tema')),
+          subtitle: Text(
+            t.tr(
+              'studio_shortcut_colors_sub',
+              fallback: 'Paleta completa, 18 cores',
             ),
           ),
-          TextButton.icon(
-            onPressed: () => ref
-                .read(themeStudioDraftProvider.notifier)
-                .removeResource(spec.fontAssetId!),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Remover fonte'),
-          ),
-        ],
-        StudioColorField(
-          label: 'Cor dos números',
-          value: spec.color,
-          onChanged: (hex) => _patchTimer(
-            ref,
-            (current) => _copyTextStyle(current, color: hex),
-          ),
+          onTap: () => controller.select(ThemeComponentIds.paletteColors),
         ),
-        StudioSlider(
-          label: 'Tamanho',
-          value: spec.size ?? 64,
-          max: 400,
-          group: 'timer:size',
-          onChanged: (value) => _patchTimer(
-            ref,
-            (current) => _copyTextStyle(current, size: value),
-            group: 'timer:size',
-          ),
-        ),
-        StudioSlider(
-          label: 'Opacidade dos números',
-          value: spec.opacity ?? 1,
-          max: 1,
-          group: 'timer:opacity',
-          onChanged: (value) => _patchTimer(
-            ref,
-            (current) => _copyTextStyle(current, opacity: value),
-            group: 'timer:opacity',
-          ),
-        ),
-        SwitchListTile(
-          title: const Text('Contorno dos números'),
-          value: spec.outline?.enabled ?? false,
-          onChanged: (enabled) => _patchTimer(
-            ref,
-            (current) => _copyTextStyle(
-              current,
-              outline: TextOutlineSpec(
-                enabled: enabled,
-                color: current.outline?.color ?? '#000000',
-                width: current.outline?.width ?? 2,
-                opacity: current.outline?.opacity ?? 0.9,
-              ),
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.text_fields),
+          title: Text(t.tr('studio_panel_typography', fallback: 'Tipografia')),
+          subtitle: Text(
+            t.tr(
+              'studio_shortcut_typography_sub',
+              fallback: 'Os 8 papéis de texto',
             ),
           ),
+          onTap: () => controller.select(ThemeComponentIds.typographyRoles),
         ),
-        if (spec.outline?.enabled ?? false) ...[
-          StudioColorField(
-            label: 'Cor do contorno',
-            value: spec.outline!.color,
-            onChanged: (hex) => _patchTimer(
-              ref,
-              (current) => _copyTextStyle(
-                current,
-                outline: TextOutlineSpec(
-                  enabled: true,
-                  color: hex,
-                  width: current.outline!.width,
-                  opacity: current.outline!.opacity,
-                ),
-              ),
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.wallpaper_outlined),
+          title: Text(
+            t.tr('studio_panel_wallpaper', fallback: 'Fundo e wallpaper'),
+          ),
+          subtitle: Text(
+            t.tr(
+              'studio_shortcut_wallpaper_sub',
+              fallback: 'Cor, imagem ou vídeo',
             ),
           ),
-          StudioSlider(
-            label: 'Espessura do contorno',
-            value: spec.outline!.width,
-            max: 24,
-            group: 'timer:outlineWidth',
-            onChanged: (value) => _patchTimer(
-              ref,
-              (current) => _copyTextStyle(
-                current,
-                outline: TextOutlineSpec(
-                  enabled: true,
-                  color: current.outline!.color,
-                  width: value,
-                  opacity: current.outline!.opacity,
-                ),
-              ),
-              group: 'timer:outlineWidth',
+          onTap: () => controller.select(ThemeComponentIds.backgroundWallpaper),
+        ),
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.extension_outlined),
+          title: Text(
+            t.tr('studio_panel_resources', fallback: 'Recursos importados'),
+          ),
+          subtitle: Text(
+            t.tr(
+              'studio_shortcut_resources_sub',
+              fallback: 'Fontes, imagens e vídeos em uso',
             ),
           ),
-        ],
+          onTap: () => controller.select(ThemeComponentIds.studioResources),
+        ),
       ],
     );
   }
-
-  Future<void> _importFont(WidgetRef ref) async {
-    final controller = ref.read(themeStudioDraftProvider.notifier);
-    await controller.runExclusive((_) async {
-      final picked = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['ttf', 'otf'],
-        withData: true,
-      );
-      if (picked == null || picked.files.isEmpty || !controller.mounted) return;
-      final file = picked.files.single;
-      final bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) return;
-      final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
-      final fontAssetId = 'assets/fonts/$safeName';
-      controller.putResource(
-        fontAssetId,
-        Uint8List.fromList(bytes),
-        updateSpec: (spec) => _patchTimerSpec(
-          spec,
-          (current) => _copyTextStyle(current, fontAssetId: fontAssetId),
-        ),
-      );
-    });
-  }
-
-  void _patchTimer(
-    WidgetRef ref,
-    TextStyleSpec Function(TextStyleSpec current) update, {
-    String? group,
-  }) {
-    ref.read(themeStudioDraftProvider.notifier).mutate(
-          (spec) => _patchTimerSpec(spec, update),
-          group: group,
-        );
-  }
-}
-
-ThemeSpec _patchTimerSpec(
-  ThemeSpec spec,
-  TextStyleSpec Function(TextStyleSpec current) update,
-) {
-  final typography = Map.of(spec.typography);
-  final current = typography[TypographyRole.timer] ?? const TextStyleSpec();
-  typography[TypographyRole.timer] = update(current);
-  return ThemeSpec(
-    id: spec.id,
-    name: spec.name,
-    author: spec.author,
-    description: spec.description,
-    version: spec.version,
-    basePresetId: spec.basePresetId,
-    palette: spec.palette,
-    typography: typography,
-    wallpaper: spec.wallpaper,
-    surfaces: spec.surfaces,
-    overrides: spec.overrides,
-    screenOverrides: spec.screenOverrides,
-  );
-}
-
-TextStyleSpec _copyTextStyle(
-  TextStyleSpec style, {
-  String? fontAssetId,
-  int? weight,
-  double? size,
-  double? letterSpacing,
-  double? height,
-  String? color,
-  double? opacity,
-  TextOutlineSpec? outline,
-  TextShadowSpec? shadow,
-  TextGlowSpec? glow,
-}) {
-  return TextStyleSpec(
-    fontAssetId: fontAssetId ?? style.fontAssetId,
-    weight: weight ?? style.weight,
-    size: size ?? style.size,
-    letterSpacing: letterSpacing ?? style.letterSpacing,
-    height: height ?? style.height,
-    color: color ?? style.color,
-    opacity: opacity ?? style.opacity,
-    outline: outline ?? style.outline,
-    shadow: shadow ?? style.shadow,
-    glow: glow ?? style.glow,
-  );
 }

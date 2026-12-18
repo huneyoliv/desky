@@ -11,7 +11,6 @@ import '../../../core/theme/theme_signing.dart';
 import '../../../core/theme/theme_signing_providers.dart';
 import '../theme_notifier.dart';
 import '../../../core/theme/dky_codec.dart';
-import '../custom_theme_flags.dart';
 import 'theme_studio_screen.dart';
 
 class ThemeSelectionDialog extends ConsumerWidget {
@@ -31,13 +30,10 @@ class ThemeSelectionDialog extends ConsumerWidget {
     final themeNotifier = ref.read(themeNotifierProvider.notifier);
     final customCatalog = ref.watch(customThemeCatalogProvider);
     final customThemes = customCatalog.asData?.value ?? const <CustomTheme>[];
-    // Custom themes (Theme Studio, import, editing) ship disabled behind a
-    // master flag; only the built-in presets are offered while it is off.
-    final customEnabled = kCustomThemesEnabled;
+    // Custom themes (Theme Studio, import, editing) are offered right after
+    // the built-in presets: one header row plus one tile per installed theme.
     final customHeaderIndex = DeskyThemePalette.presets.length;
-    final itemCount = customEnabled
-        ? customHeaderIndex + 1 + customThemes.length
-        : customHeaderIndex;
+    final itemCount = customHeaderIndex + 1 + customThemes.length;
 
     return Dialog(
       backgroundColor: activeTheme.card,
@@ -94,7 +90,6 @@ class ThemeSelectionDialog extends ConsumerWidget {
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   if (index >= customHeaderIndex) {
-                    if (!customEnabled) return const SizedBox.shrink();
                     if (index == customHeaderIndex) {
                       return _buildCustomHeader(context, ref, activeTheme);
                     }

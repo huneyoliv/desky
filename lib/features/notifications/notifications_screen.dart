@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_component_ids.dart';
+import '../../core/theme/theme_spec.dart';
 import '../../core/localization/app_translation.dart';
 import '../../data/models/notification_model.dart';
 import 'notifications_notifier.dart';
 import 'notifications_state.dart';
+import '../../shared/widgets/screen_surface_box.dart';
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
@@ -19,19 +22,22 @@ class NotificationsScreen extends ConsumerWidget {
       backgroundColor: context.appBackground,
       body: Column(
         children: [
-          _buildHeader(context, tr, state, notifier),
+          _buildHeader(context, ref, tr, state, notifier),
           Expanded(
             child: state.isLoading && state.notifications.isEmpty
                 ? Center(
                     child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(context.appPrimary),
+                      valueColor:
+                          AlwaysStoppedAnimation<Color>(context.appPrimary),
                     ),
                   )
                 : state.errorMessage != null && state.notifications.isEmpty
-                    ? _buildErrorState(context, tr, state.errorMessage!, notifier)
+                    ? _buildErrorState(
+                        context, tr, state.errorMessage!, notifier)
                     : state.notifications.isEmpty
                         ? _buildEmptyState(context, tr)
-                        : _buildNotificationsList(context, tr, state.notifications, notifier),
+                        : _buildNotificationsList(
+                            context, ref, tr, state.notifications, notifier),
           ),
         ],
       ),
@@ -40,6 +46,7 @@ class NotificationsScreen extends ConsumerWidget {
 
   Widget _buildHeader(
     BuildContext context,
+    WidgetRef ref,
     AppTranslation tr,
     NotificationsState state,
     NotificationsNotifier notifier,
@@ -47,14 +54,17 @@ class NotificationsScreen extends ConsumerWidget {
     final hasRead = state.notifications.any((n) => n.isRead);
     final hasUnread = state.unreadCount > 0;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: BoxDecoration(
-        color: context.appSurface,
-        border: Border(
-          bottom: BorderSide(color: context.appBorder.withValues(alpha: 0.5)),
-        ),
+    // Themed by the notifications screen's `topBar` surface; the fallback
+    // keeps the palette surface with its bottom-only separator.
+    return ScreenSurfaceBox(
+      screenId: ThemeComponentIds.screenNotifications,
+      surfaceId: ThemeSurfaceIds.topBar,
+      fallbackColor: context.appSurface,
+      fallbackBorder: Border(
+        bottom: BorderSide(color: context.appBorder.withValues(alpha: 0.5)),
       ),
+      borderRadius: 0,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Row(
         children: [
           Container(
@@ -101,15 +111,18 @@ class NotificationsScreen extends ConsumerWidget {
           if (hasUnread)
             TextButton.icon(
               onPressed: () => notifier.markAllAsRead(),
-              icon: Icon(Icons.done_all_rounded, size: 16, color: context.appPrimary),
+              icon: Icon(Icons.done_all_rounded,
+                  size: 16, color: context.appPrimary),
               label: Text(
                 tr.tr('mark_all_read', fallback: 'Lidas'),
                 style: TextStyle(color: context.appPrimary, fontSize: 12),
               ),
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 backgroundColor: context.appPrimary.withValues(alpha: 0.1),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
           if (hasRead) ...[
@@ -117,7 +130,8 @@ class NotificationsScreen extends ConsumerWidget {
             IconButton(
               tooltip: tr.tr('clear_read', fallback: 'Limpar lidas'),
               onPressed: () => notifier.deleteAllRead(),
-              icon: Icon(Icons.delete_sweep_outlined, size: 18, color: context.appTextMuted),
+              icon: Icon(Icons.delete_sweep_outlined,
+                  size: 18, color: context.appTextMuted),
               hoverColor: AppColors.error.withValues(alpha: 0.1),
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               padding: const EdgeInsets.all(6),
@@ -127,7 +141,8 @@ class NotificationsScreen extends ConsumerWidget {
           IconButton(
             tooltip: tr.tr('refresh', fallback: 'Refresh'),
             onPressed: () => notifier.loadNotifications(),
-            icon: Icon(Icons.refresh_rounded, size: 18, color: context.appTextSecondary),
+            icon: Icon(Icons.refresh_rounded,
+                size: 18, color: context.appTextSecondary),
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             padding: const EdgeInsets.all(6),
           ),
@@ -146,7 +161,8 @@ class NotificationsScreen extends ConsumerWidget {
             decoration: BoxDecoration(
               color: context.appSurface,
               shape: BoxShape.circle,
-              border: Border.all(color: context.appBorder.withValues(alpha: 0.6)),
+              border:
+                  Border.all(color: context.appBorder.withValues(alpha: 0.6)),
             ),
             child: Icon(
               Icons.notifications_off_outlined,
@@ -165,7 +181,8 @@ class NotificationsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            tr.tr('no_notifications_subtitle', fallback: 'Você está em dia com todas as atualizações.'),
+            tr.tr('no_notifications_subtitle',
+                fallback: 'Você está em dia com todas as atualizações.'),
             style: TextStyle(
               color: context.appTextSecondary,
               fontSize: 13,
@@ -186,7 +203,8 @@ class NotificationsScreen extends ConsumerWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.error_outline_rounded, size: 44, color: AppColors.error),
+          const Icon(Icons.error_outline_rounded,
+              size: 44, color: AppColors.error),
           const SizedBox(height: 12),
           Text(
             error,
@@ -210,6 +228,7 @@ class NotificationsScreen extends ConsumerWidget {
 
   Widget _buildNotificationsList(
     BuildContext context,
+    WidgetRef ref,
     AppTranslation tr,
     List<NotificationModel> notifications,
     NotificationsNotifier notifier,
@@ -223,7 +242,8 @@ class NotificationsScreen extends ConsumerWidget {
     final earlierItems = <NotificationModel>[];
 
     for (final item in notifications) {
-      final itemDate = DateTime(item.createdAt.year, item.createdAt.month, item.createdAt.day);
+      final itemDate = DateTime(
+          item.createdAt.year, item.createdAt.month, item.createdAt.day);
       if (itemDate.isAtSameMomentAs(today)) {
         todayItems.add(item);
       } else if (itemDate.isAfter(aWeekAgo)) {
@@ -238,17 +258,22 @@ class NotificationsScreen extends ConsumerWidget {
       children: [
         if (todayItems.isNotEmpty) ...[
           _buildSectionHeader(context, tr.tr('today', fallback: 'Hoje')),
-          ...todayItems.map((n) => _buildNotificationCard(context, n, notifier, tr)),
+          ...todayItems.map(
+              (n) => _buildNotificationCard(context, ref, n, notifier, tr)),
           const SizedBox(height: 16),
         ],
         if (thisWeekItems.isNotEmpty) ...[
-          _buildSectionHeader(context, tr.tr('this_week', fallback: 'This week')),
-          ...thisWeekItems.map((n) => _buildNotificationCard(context, n, notifier, tr)),
+          _buildSectionHeader(
+              context, tr.tr('this_week', fallback: 'This week')),
+          ...thisWeekItems.map(
+              (n) => _buildNotificationCard(context, ref, n, notifier, tr)),
           const SizedBox(height: 16),
         ],
         if (earlierItems.isNotEmpty) ...[
-          _buildSectionHeader(context, tr.tr('earlier', fallback: 'Anteriores')),
-          ...earlierItems.map((n) => _buildNotificationCard(context, n, notifier, tr)),
+          _buildSectionHeader(
+              context, tr.tr('earlier', fallback: 'Anteriores')),
+          ...earlierItems.map(
+              (n) => _buildNotificationCard(context, ref, n, notifier, tr)),
         ],
       ],
     );
@@ -271,129 +296,175 @@ class NotificationsScreen extends ConsumerWidget {
 
   Widget _buildNotificationCard(
     BuildContext context,
+    WidgetRef ref,
     NotificationModel notification,
     NotificationsNotifier notifier,
     AppTranslation tr,
   ) {
     final iconData = _getNotificationIcon(notification.type);
     final iconColor = _getNotificationColor(context, notification.type);
+    final themed = ref.watch(screenSurfaceProvider(
+      (ThemeSurfaceIds.cards, ThemeComponentIds.screenNotifications),
+    ));
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: notification.isRead ? context.appSurface : context.appCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: notification.isRead
-              ? context.appBorder.withValues(alpha: 0.4)
-              : context.appPrimary.withValues(alpha: 0.35),
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          if (!notification.isRead) {
-            notifier.markAsRead(notification.id);
-          }
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(iconData, size: 20, color: iconColor),
+    final content = InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () {
+        if (!notification.isRead) {
+          notifier.markAsRead(notification.id);
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(10),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            notification.title,
-                            style: TextStyle(
-                              color: context.appTextPrimary,
-                              fontSize: 14,
-                              fontWeight: notification.isRead ? FontWeight.w500 : FontWeight.bold,
-                            ),
+              child: Icon(iconData, size: 20, color: iconColor),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          notification.title,
+                          style: TextStyle(
+                            color: context.appTextPrimary,
+                            fontSize: 14,
+                            fontWeight: notification.isRead
+                                ? FontWeight.w500
+                                : FontWeight.bold,
                           ),
                         ),
-                        if (!notification.isRead)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            margin: const EdgeInsets.only(left: 6),
-                            decoration: BoxDecoration(
-                              color: context.appPrimary,
-                              shape: BoxShape.circle,
-                            ),
+                      ),
+                      if (!notification.isRead)
+                        Container(
+                          width: 8,
+                          height: 8,
+                          margin: const EdgeInsets.only(left: 6),
+                          decoration: BoxDecoration(
+                            color: context.appPrimary,
+                            shape: BoxShape.circle,
                           ),
-                      ],
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    notification.message,
+                    style: TextStyle(
+                      color: context.appTextSecondary,
+                      fontSize: 13,
+                      height: 1.35,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      notification.message,
-                      style: TextStyle(
-                        color: context.appTextSecondary,
-                        fontSize: 13,
-                        height: 1.35,
-                      ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _formatDate(notification.createdAt),
+                    style: TextStyle(
+                      color: context.appTextMuted,
+                      fontSize: 11,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _formatDate(notification.createdAt),
-                      style: TextStyle(
-                        color: context.appTextMuted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              IconButton(
-                icon: Icon(Icons.delete_outline_rounded, size: 18, color: context.appTextMuted),
-                onPressed: () => notifier.deleteNotification(notification.id),
-                tooltip: tr.tr('delete', fallback: 'Excluir'),
-              ),
-            ],
+            ),
+            IconButton(
+              icon: Icon(Icons.delete_outline_rounded,
+                  size: 18, color: context.appTextMuted),
+              onPressed: () => notifier.deleteNotification(notification.id),
+              tooltip: tr.tr('delete', fallback: 'Excluir'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (themed == null) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: notification.isRead ? context.appSurface : context.appCard,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: notification.isRead
+                ? context.appBorder.withValues(alpha: 0.4)
+                : context.appPrimary.withValues(alpha: 0.35),
           ),
         ),
+        child: content,
+      );
+    }
+
+    // Themed: the notifications screen's `cards` surface drives the fill;
+    // unread cards keep a primary-tinted outline so the affordance survives.
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      foregroundDecoration: notification.isRead
+          ? null
+          : BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border:
+                  Border.all(color: context.appPrimary.withValues(alpha: 0.35)),
+            ),
+      child: ScreenSurfaceBox(
+        screenId: ThemeComponentIds.screenNotifications,
+        surfaceId: ThemeSurfaceIds.cards,
+        fallbackColor: context.appCard,
+        fallbackBorderColor: context.appBorder,
+        borderRadius: 12,
+        child: content,
       ),
     );
   }
 
   IconData _getNotificationIcon(String type) {
     final upper = type.toUpperCase();
-    if (upper.contains('SHAKE') || upper.contains('WAKE') || upper.contains('NUDGE')) {
+    if (upper.contains('SHAKE') ||
+        upper.contains('WAKE') ||
+        upper.contains('NUDGE')) {
       return Icons.vibration_rounded;
     }
-    if (upper.contains('WARNING') || upper.contains('EXPEL') || upper.contains('OUT')) {
+    if (upper.contains('WARNING') ||
+        upper.contains('EXPEL') ||
+        upper.contains('OUT')) {
       return Icons.warning_amber_rounded;
     }
-    if (upper.contains('JOIN') || upper.contains('APPROVED') || upper.contains('INVITE')) {
+    if (upper.contains('JOIN') ||
+        upper.contains('APPROVED') ||
+        upper.contains('INVITE')) {
       return Icons.group_add_rounded;
     }
-    if (upper.contains('GROUP') || upper.contains('MEMBER') || upper.contains('SOCIAL')) {
+    if (upper.contains('GROUP') ||
+        upper.contains('MEMBER') ||
+        upper.contains('SOCIAL')) {
       return Icons.groups_outlined;
     }
     if (upper.contains('CHAT') || upper.contains('MESSAGE')) {
       return Icons.chat_bubble_outline_rounded;
     }
-    if (upper.contains('ALARM') || upper.contains('TIMER') || upper.contains('STUDY')) {
+    if (upper.contains('ALARM') ||
+        upper.contains('TIMER') ||
+        upper.contains('STUDY')) {
       return Icons.alarm_rounded;
     }
-    if (upper.contains('ACHIEVEMENT') || upper.contains('RANK') || upper.contains('GOAL')) {
+    if (upper.contains('ACHIEVEMENT') ||
+        upper.contains('RANK') ||
+        upper.contains('GOAL')) {
       return Icons.emoji_events_outlined;
     }
-    if (upper.contains('SYSTEM') || upper.contains('NOTICE') || upper.contains('ANNOUNCEMENT')) {
+    if (upper.contains('SYSTEM') ||
+        upper.contains('NOTICE') ||
+        upper.contains('ANNOUNCEMENT')) {
       return Icons.campaign_outlined;
     }
     return Icons.info_outline_rounded;
@@ -401,25 +472,39 @@ class NotificationsScreen extends ConsumerWidget {
 
   Color _getNotificationColor(BuildContext context, String type) {
     final upper = type.toUpperCase();
-    if (upper.contains('SHAKE') || upper.contains('WAKE') || upper.contains('NUDGE')) {
+    if (upper.contains('SHAKE') ||
+        upper.contains('WAKE') ||
+        upper.contains('NUDGE')) {
       return context.appAccent;
     }
-    if (upper.contains('WARNING') || upper.contains('OUT') || upper.contains('EXPEL')) {
+    if (upper.contains('WARNING') ||
+        upper.contains('OUT') ||
+        upper.contains('EXPEL')) {
       return AppColors.error;
     }
     if (upper.contains('JOIN') || upper.contains('APPROVED')) {
       return AppColors.studying;
     }
-    if (upper.contains('GROUP') || upper.contains('INVITE') || upper.contains('CHAT') || upper.contains('MEMBER') || upper.contains('SOCIAL')) {
+    if (upper.contains('GROUP') ||
+        upper.contains('INVITE') ||
+        upper.contains('CHAT') ||
+        upper.contains('MEMBER') ||
+        upper.contains('SOCIAL')) {
       return AppColors.info;
     }
-    if (upper.contains('ALARM') || upper.contains('TIMER') || upper.contains('STUDY')) {
+    if (upper.contains('ALARM') ||
+        upper.contains('TIMER') ||
+        upper.contains('STUDY')) {
       return context.appPrimary;
     }
-    if (upper.contains('ACHIEVEMENT') || upper.contains('RANK') || upper.contains('GOAL')) {
+    if (upper.contains('ACHIEVEMENT') ||
+        upper.contains('RANK') ||
+        upper.contains('GOAL')) {
       return AppColors.warning;
     }
-    if (upper.contains('SYSTEM') || upper.contains('NOTICE') || upper.contains('ANNOUNCEMENT')) {
+    if (upper.contains('SYSTEM') ||
+        upper.contains('NOTICE') ||
+        upper.contains('ANNOUNCEMENT')) {
       return context.appPrimary;
     }
     return context.appPrimary;
@@ -430,9 +515,14 @@ class NotificationsScreen extends ConsumerWidget {
     final diff = now.difference(dt);
 
     if (diff.inMinutes < 60) {
-      return diff.inMinutes <= 1 ? trMsg('just_now', fallback: 'Agora') : trMsg('minutes_ago', args: [diff.inMinutes.toString()], fallback: '${diff.inMinutes}m atrás');
+      return diff.inMinutes <= 1
+          ? trMsg('just_now', fallback: 'Agora')
+          : trMsg('minutes_ago',
+              args: [diff.inMinutes.toString()],
+              fallback: '${diff.inMinutes}m atrás');
     } else if (diff.inHours < 24) {
-      return trMsg('hours_ago', args: [diff.inHours.toString()], fallback: '${diff.inHours}h atrás');
+      return trMsg('hours_ago',
+          args: [diff.inHours.toString()], fallback: '${diff.inHours}h atrás');
     } else {
       return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
     }

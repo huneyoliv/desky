@@ -10,18 +10,17 @@ import 'package:desky/features/settings/theme_studio_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ThemeSpec _initialSpec() => DkyCodec.initialSpecFromPalette(
-  DeskyThemePalette.midnightNavy,
-  name: 'Teste Studio',
-  author: 'Autor',
-);
+      DeskyThemePalette.midnightNavy,
+      name: 'Teste Studio',
+      author: 'Autor',
+    );
 
 void main() {
-  // PENDENCIA (Theme Studio): widget test da tela completa trava no
-  // FakeAsync (IO real dos providers do shell). Sera habilitado junto
-  // do escopo-demo aninhado dentro do preview (dados demonstrativos).
+  // The full-screen widget test lives in studio_screen_smoke_test.dart; it
+  // overrides every shell provider the preview touches (auth, timer, unread
+  // count, store and translations), so it does not hang on real IO.
 
-  test('controller groups continuous slider mutations into one undo step',
-      () {
+  test('controller groups continuous slider mutations into one undo step', () {
     final controller = ThemeStudioController(initial: _initialSpec());
     final base = controller.draft;
 
@@ -196,6 +195,115 @@ void main() {
     expect(controller.state.selection, isNull);
     expect(controller.state.canUndo, isFalse);
     expect(controller.revision, 0);
+  });
+
+  test('palette tokens are editable one at a time and undo cleanly', () {
+    final controller = ThemeStudioController(initial: _initialSpec());
+    addTearDown(controller.dispose);
+    final original = Map<String, String>.of(controller.draft.palette);
+
+    // Every key the schema knows must round-trip through the Studio mutation.
+    for (final token in themeSpecPaletteColorKeys) {
+      controller.mutate((spec) => spec.withPaletteColor(token, '#112233'));
+    }
+    expect(controller.draft.palette.length, themeSpecPaletteColorKeys.length);
+    for (final token in themeSpecPaletteColorKeys) {
+      expect(controller.draft.palette[token], '#112233', reason: token);
+    }
+
+    // An unknown token must not corrupt the draft.
+    expect(
+      () =>
+          controller.mutate((spec) => spec.withPaletteColor('nope', '#000000')),
+      throwsA(isA<ThemeSpecValidationException>()),
+    );
+    expect(controller.draft.palette['background'], '#112233');
+
+    // One ungrouped mutate is one history entry, so a single undo reverts
+    // exactly the last token edited (heatmapL4).
+    controller.undo();
+    expect(controller.draft.palette['heatmapL4'], original['heatmapL4']);
+    expect(controller.draft.palette['background'], '#112233');
+    for (final token in themeSpecPaletteColorKeys) {
+      if (token == 'heatmapL4') continue;
+      expect(controller.draft.palette[token], '#112233', reason: token);
+    }
+
+    // Undoing every remaining entry restores the original palette exactly.
+    for (var i = 0; i < themeSpecPaletteColorKeys.length - 1; i++) {
+      controller.undo();
+    }
+    expect(controller.draft.palette, original);
+    expect(controller.state.canUndo, isFalse);
+  });
+
+  test('every typography role is reachable through the controller', () {
+    final controller = ThemeStudioController(initial: _initialSpec());
+    addTearDown(controller.dispose);
+
+    for (final role in TypographyRole.values) {
+      controller.mutate(
+        (spec) => spec.withTypographyRole(
+          role,
+          TextStyleSpec(size: 24, weight: 700, color: '#ABCDEF'),
+        ),
+      );
+    }
+    expect(controller.draft.typography.keys.toSet(),
+        TypographyRole.values.toSet());
+    for (final role in TypographyRole.values) {
+      final style = controller.draft.typography[role]!;
+      expect(style.size, 24, reason: role.name);
+      expect(style.weight, 700, reason: role.name);
+      expect(style.color, '#ABCDEF', reason: role.name);
+    }
+
+    // Removing a role is distinct from keeping an empty style.
+    controller.mutate(
+      (spec) => spec.withTypographyRole(TypographyRole.body, null),
+    );
+    expect(
+        controller.draft.typography.containsKey(TypographyRole.body), isFalse);
+    expect(
+        controller.draft.typography.length, TypographyRole.values.length - 1);
+  });
+
+  test('removing a font keeps paletteBrightness and schema provenance', () {
+    const fontId = 'assets/fonts/timer.ttf';
+    final base = _initialSpec();
+    final spec = ThemeSpec(
+      id: base.id,
+      name: base.name,
+      author: base.author,
+      description: base.description,
+      version: base.version,
+      basePresetId: base.basePresetId,
+      palette: base.palette,
+      paletteBrightness: 'light',
+      typography: <TypographyRole, TextStyleSpec>{
+        TypographyRole.timer: const TextStyleSpec(fontAssetId: fontId),
+      },
+      wallpaper: base.wallpaper,
+      surfaces: base.surfaces,
+      overrides: base.overrides,
+      screenOverrides: base.screenOverrides,
+      sourceSchemaVersion: 1,
+    );
+    final controller = ThemeStudioController(
+      initial: spec,
+      initialResources: const <String, List<int>>{
+        fontId: <int>[3]
+      },
+    );
+    addTearDown(controller.dispose);
+
+    controller.removeResource(fontId);
+    expect(controller.draft.paletteBrightness, 'light');
+    expect(controller.draft.sourceSchemaVersion, 1);
+    expect(
+      controller.draft.typography[TypographyRole.timer]!.fontAssetId,
+      isNull,
+    );
   });
 
   test('save via store installs the draft spec', () async {

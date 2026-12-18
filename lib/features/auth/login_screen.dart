@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/theme/theme_component_ids.dart';
+import '../../core/theme/theme_spec.dart';
+import '../../core/theme/resolved_surface.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/cdn/cdn_resolver.dart';
 import '../settings/settings_notifier.dart';
 import '../settings/widgets/select_language_dialog.dart';
 import '../../core/oauth/oauth_user_info.dart';
+import '../../shared/widgets/screen_surface_box.dart';
 import 'auth_notifier.dart';
 import 'signup_screen.dart';
 
@@ -50,10 +54,13 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
 
   void showAccountNotFoundDialog(BuildContext context, OAuthUserInfo userInfo) {
     final t = ref.read(appTranslationProvider);
-    final desc = t.tr(
-      'google_account_not_found_desc',
-      fallback: 'Nenhuma conta do Desky / Yeolpumta está vinculada a este e-mail do Google (${userInfo.email}). Deseja criar uma nova conta agora?',
-    ).replaceAll('{email}', userInfo.email);
+    final desc = t
+        .tr(
+          'google_account_not_found_desc',
+          fallback:
+              'Nenhuma conta do Desky / Yeolpumta está vinculada a este e-mail do Google (${userInfo.email}). Deseja criar uma nova conta agora?',
+        )
+        .replaceAll('{email}', userInfo.email);
 
     showDialog(
       context: context,
@@ -163,7 +170,8 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
               step == 1
                   ? t.tr('forgot_password', fallback: 'Esqueci minha Senha')
                   : step == 2
-                      ? t.tr('enter_verification_code', fallback: 'Digite o Código')
+                      ? t.tr('enter_verification_code',
+                          fallback: 'Digite o Código')
                       : t.tr('new_password', fallback: 'Nova Senha'),
               style: TextStyle(color: context.appTextPrimary),
             ),
@@ -189,15 +197,19 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                   ],
                   if (step == 1) ...[
                     Text(
-                      t.tr('forgot_password_desc', fallback: 'Insira seu e-mail para receber um código de 6 dígitos de redefinição de senha:'),
-                      style: TextStyle(color: context.appTextSecondary, fontSize: 14),
+                      t.tr('forgot_password_desc',
+                          fallback:
+                              'Insira seu e-mail para receber um código de 6 dígitos de redefinição de senha:'),
+                      style: TextStyle(
+                          color: context.appTextSecondary, fontSize: 14),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: emailController,
                       style: TextStyle(color: context.appTextPrimary),
                       decoration: InputDecoration(
-                        hintText: t.tr('email', fallback: 'Seu e-mail cadastrado'),
+                        hintText:
+                            t.tr('email', fallback: 'Seu e-mail cadastrado'),
                         hintStyle: TextStyle(color: context.appTextMuted),
                         filled: true,
                         fillColor: context.appSurface,
@@ -210,7 +222,8 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                   ] else if (step == 2) ...[
                     Text(
                       '${t.tr('verification_code_sent', fallback: 'Enviamos um código de verificação para')} ${emailController.text}:',
-                      style: TextStyle(color: context.appTextSecondary, fontSize: 14),
+                      style: TextStyle(
+                          color: context.appTextSecondary, fontSize: 14),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -218,7 +231,9 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                       keyboardType: TextInputType.number,
                       maxLength: 6,
                       style: TextStyle(
-                          color: context.appTextPrimary, fontSize: 22, letterSpacing: 6),
+                          color: context.appTextPrimary,
+                          fontSize: 22,
+                          letterSpacing: 6),
                       textAlign: TextAlign.center,
                       decoration: InputDecoration(
                         hintText: '123456',
@@ -233,8 +248,11 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ] else ...[
                     Text(
-                      t.tr('new_password_prompt', fallback: 'Crie uma nova senha segura para sua conta:'),
-                      style: TextStyle(color: context.appTextSecondary, fontSize: 14),
+                      t.tr('new_password_prompt',
+                          fallback:
+                              'Crie uma nova senha segura para sua conta:'),
+                      style: TextStyle(
+                          color: context.appTextSecondary, fontSize: 14),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -242,7 +260,8 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                       obscureText: true,
                       style: TextStyle(color: context.appTextPrimary),
                       decoration: InputDecoration(
-                        hintText: t.tr('new_password', fallback: 'New password'),
+                        hintText:
+                            t.tr('new_password', fallback: 'New password'),
                         hintStyle: TextStyle(color: context.appTextMuted),
                         filled: true,
                         fillColor: context.appSurface,
@@ -259,7 +278,8 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
             actions: [
               TextButton(
                 onPressed: isLoading ? null : () => Navigator.of(context).pop(),
-                child: Text(t.tr('cancel', fallback: 'Cancelar'), style: TextStyle(color: context.appTextMuted)),
+                child: Text(t.tr('cancel', fallback: 'Cancelar'),
+                    style: TextStyle(color: context.appTextMuted)),
               ),
               ElevatedButton(
                 onPressed: isLoading
@@ -274,7 +294,10 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                         try {
                           if (step == 1) {
                             final email = emailController.text.trim();
-                            if (email.isEmpty) throw Exception(t.tr('invalid_email', fallback: 'Digite um e-mail válido'));
+                            if (email.isEmpty) {
+                              throw Exception(t.tr('invalid_email',
+                                  fallback: 'Digite um e-mail válido'));
+                            }
                             await authRepo.sendPasswordResetCode(email);
                             setState(() {
                               step = 2;
@@ -282,7 +305,11 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                             });
                           } else if (step == 2) {
                             final code = codeController.text.trim();
-                            if (code.length < 6) throw Exception(t.tr('verification_code_min_length', fallback: 'Digite o código de 6 dígitos'));
+                            if (code.length < 6) {
+                              throw Exception(t.tr(
+                                  'verification_code_min_length',
+                                  fallback: 'Digite o código de 6 dígitos'));
+                            }
                             await authRepo.verifyPasswordResetCode(
                               emailController.text.trim(),
                               code,
@@ -294,7 +321,9 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                           } else {
                             final pass = newPasswordController.text.trim();
                             if (pass.length < 6) {
-                              throw Exception(t.tr('password_min_length', fallback: 'A senha deve ter pelo menos 6 caracteres'));
+                              throw Exception(t.tr('password_min_length',
+                                  fallback:
+                                      'A senha deve ter pelo menos 6 caracteres'));
                             }
                             await authRepo.resetPassword(
                               email: emailController.text.trim(),
@@ -305,7 +334,9 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                               Navigator.of(context).pop();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(t.tr('password_reset_success', fallback: 'Senha redefinida com sucesso!')),
+                                  content: Text(t.tr('password_reset_success',
+                                      fallback:
+                                          'Senha redefinida com sucesso!')),
                                   backgroundColor: AppColors.success,
                                 ),
                               );
@@ -314,7 +345,8 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                         } catch (e) {
                           setState(() {
                             isLoading = false;
-                            errorText = e.toString().replaceAll('Exception: ', '');
+                            errorText =
+                                e.toString().replaceAll('Exception: ', '');
                           });
                         }
                       },
@@ -336,8 +368,10 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                             ? t.tr('send_code', fallback: 'Enviar Código')
                             : step == 2
                                 ? t.tr('verify_code', fallback: 'Verificar')
-                                : t.tr('reset_password', fallback: 'Redefinir Senha'),
-                        style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
+                                : t.tr('reset_password',
+                                    fallback: 'Redefinir Senha'),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.onPrimary),
                       ),
               ),
             ],
@@ -352,6 +386,15 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
     final authState = ref.watch(authStateProvider);
     final settingsState = ref.watch(settingsNotifierProvider);
     final t = ref.watch(appTranslationProvider);
+    // The login form fields follow the login screen's `fields` surface.
+    final fieldsSurface = ref.watch(
+      screenSurfaceProvider(
+          (ThemeSurfaceIds.fields, ThemeComponentIds.screenLogin)),
+    );
+    final fieldFillColor = fieldsSurface == null
+        ? context.appSurface
+        : ResolvedSurface.fillColor(fieldsSurface, context.appSurface) ??
+            context.appSurface;
 
     final langCode = settingsState.selectedLanguage;
     final langLabel = switch (langCode) {
@@ -413,8 +456,11 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          t.tr('login_slogan', fallback: 'Foco, Disciplina & Comunidade no seu Desktop'),
-                          style: AppTextStyles.bodyMedium.copyWith(color: context.appTextSecondary),
+                          t.tr('login_slogan',
+                              fallback:
+                                  'Foco, Disciplina & Comunidade no seu Desktop'),
+                          style: AppTextStyles.bodyMedium
+                              .copyWith(color: context.appTextSecondary),
                         ),
                       ],
                     ),
@@ -441,7 +487,8 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                         onTap: () => SelectLanguageDialog.show(context),
                         borderRadius: BorderRadius.circular(20),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
                             color: context.appCard,
                             borderRadius: BorderRadius.circular(20),
@@ -450,7 +497,8 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.language_rounded, size: 16, color: context.appPrimary),
+                              Icon(Icons.language_rounded,
+                                  size: 16, color: context.appPrimary),
                               const SizedBox(width: 8),
                               Text(
                                 langLabel,
@@ -461,7 +509,8 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                               const SizedBox(width: 4),
-                              Icon(Icons.keyboard_arrow_down, size: 16, color: context.appTextMuted),
+                              Icon(Icons.keyboard_arrow_down,
+                                  size: 16, color: context.appTextMuted),
                             ],
                           ),
                         ),
@@ -480,13 +529,18 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                t.tr('login_title', fallback: 'Entrar na sua conta'),
-                                style: AppTextStyles.displayMedium.copyWith(color: context.appTextPrimary),
+                                t.tr('login_title',
+                                    fallback: 'Entrar na sua conta'),
+                                style: AppTextStyles.displayMedium
+                                    .copyWith(color: context.appTextPrimary),
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                t.tr('login_subtitle', fallback: 'Insira suas credenciais para continuar'),
-                                style: AppTextStyles.bodyMedium.copyWith(color: context.appTextSecondary),
+                                t.tr('login_subtitle',
+                                    fallback:
+                                        'Insira suas credenciais para continuar'),
+                                style: AppTextStyles.bodyMedium
+                                    .copyWith(color: context.appTextSecondary),
                               ),
                               const SizedBox(height: 28),
 
@@ -495,7 +549,8 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                 Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: AppColors.error.withValues(alpha: 0.15),
+                                    color:
+                                        AppColors.error.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(color: AppColors.error),
                                   ),
@@ -506,7 +561,9 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Text(
-                                          t.tr(authState.errorMessage!, fallback: authState.errorMessage!),
+                                          t.tr(authState.errorMessage!,
+                                              fallback:
+                                                  authState.errorMessage!),
                                           style: TextStyle(
                                             color: AppColors.error,
                                             fontSize: 13,
@@ -526,27 +583,32 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                 style: TextStyle(color: context.appTextPrimary),
                                 decoration: InputDecoration(
                                   labelText: t.tr('email', fallback: 'E-mail'),
-                                  labelStyle: TextStyle(color: context.appTextSecondary),
+                                  labelStyle: TextStyle(
+                                      color: context.appTextSecondary),
                                   filled: true,
-                                  fillColor: context.appSurface,
+                                  fillColor: fieldFillColor,
                                   prefixIcon: Icon(Icons.email_outlined,
                                       color: context.appTextSecondary),
                                   border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(10),
-                                    borderSide: BorderSide(color: context.appBorder),
+                                    borderSide:
+                                        BorderSide(color: context.appBorder),
                                   ),
                                   enabledBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(10),
-                                    borderSide: BorderSide(color: context.appBorder),
+                                    borderSide:
+                                        BorderSide(color: context.appBorder),
                                   ),
                                   focusedBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(10),
-                                    borderSide: BorderSide(color: context.appPrimary),
+                                    borderSide:
+                                        BorderSide(color: context.appPrimary),
                                   ),
                                 ),
                                 validator: (value) {
                                   if (value == null || value.isEmpty) {
-                                    return t.tr('enter_email', fallback: 'Por favor digite o e-mail');
+                                    return t.tr('enter_email',
+                                        fallback: 'Por favor digite o e-mail');
                                   }
                                   return null;
                                 },
@@ -559,10 +621,12 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                 obscureText: _obscurePassword,
                                 style: TextStyle(color: context.appTextPrimary),
                                 decoration: InputDecoration(
-                                  labelText: t.tr('password', fallback: 'Senha'),
-                                  labelStyle: TextStyle(color: context.appTextSecondary),
+                                  labelText:
+                                      t.tr('password', fallback: 'Senha'),
+                                  labelStyle: TextStyle(
+                                      color: context.appTextSecondary),
                                   filled: true,
-                                  fillColor: context.appSurface,
+                                  fillColor: fieldFillColor,
                                   prefixIcon: Icon(Icons.lock_outline,
                                       color: context.appTextSecondary),
                                   suffixIcon: IconButton(
@@ -580,20 +644,24 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                                   border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(10),
-                                    borderSide: BorderSide(color: context.appBorder),
+                                    borderSide:
+                                        BorderSide(color: context.appBorder),
                                   ),
                                   enabledBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(10),
-                                    borderSide: BorderSide(color: context.appBorder),
+                                    borderSide:
+                                        BorderSide(color: context.appBorder),
                                   ),
                                   focusedBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(10),
-                                    borderSide: BorderSide(color: context.appPrimary),
+                                    borderSide:
+                                        BorderSide(color: context.appPrimary),
                                   ),
                                 ),
                                 validator: (value) {
                                   if (value == null || value.isEmpty) {
-                                    return t.tr('enter_password', fallback: 'Por favor digite a senha');
+                                    return t.tr('enter_password',
+                                        fallback: 'Por favor digite a senha');
                                   }
                                   return null;
                                 },
@@ -604,9 +672,11 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: TextButton(
-                                  onPressed: () => _showForgotPasswordDialog(context),
+                                  onPressed: () =>
+                                      _showForgotPasswordDialog(context),
                                   child: Text(
-                                    t.tr('forgot_password', fallback: 'Esqueci minha senha'),
+                                    t.tr('forgot_password',
+                                        fallback: 'Esqueci minha senha'),
                                     style: TextStyle(
                                       color: context.appPrimary,
                                       fontSize: 13,
@@ -615,14 +685,16 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                                 ),
                               ),
-                                                  // Login Submit Button
+                              // Login Submit Button
                               SizedBox(
                                 height: 48,
                                 child: ElevatedButton(
-                                  onPressed: authState.isLoading ? null : _submitLogin,
+                                  onPressed:
+                                      authState.isLoading ? null : _submitLogin,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: context.appPrimary,
-                                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                                    foregroundColor:
+                                        Theme.of(context).colorScheme.onPrimary,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -632,7 +704,9 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                           width: 24,
                                           height: 24,
                                           child: CircularProgressIndicator(
-                                            color: Theme.of(context).colorScheme.onPrimary,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onPrimary,
                                             strokeWidth: 2,
                                           ),
                                         )
@@ -641,7 +715,9 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                           style: TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.w600,
-                                            color: Theme.of(context).colorScheme.onPrimary,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onPrimary,
                                           ),
                                         ),
                                 ),
@@ -651,9 +727,11 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                               // Or continue with Divider
                               Row(
                                 children: [
-                                  Expanded(child: Divider(color: context.appBorder)),
+                                  Expanded(
+                                      child: Divider(color: context.appBorder)),
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14),
                                     child: Text(
                                       t.tr('or', fallback: 'or').toUpperCase(),
                                       style: TextStyle(
@@ -664,25 +742,30 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                       ),
                                     ),
                                   ),
-                                  Expanded(child: Divider(color: context.appBorder)),
+                                  Expanded(
+                                      child: Divider(color: context.appBorder)),
                                 ],
                               ),
                               const SizedBox(height: 16),
-                                                  // Google Login Button
+                              // Google Login Button
                               SizedBox(
                                 height: 46,
                                 width: double.infinity,
                                 child: ElevatedButton(
-                                  onPressed: authState.isLoading ? null : _handleGoogleSignIn,
+                                  onPressed: authState.isLoading
+                                      ? null
+                                      : _handleGoogleSignIn,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.white,
                                     foregroundColor: const Color(0xFF191919),
                                     elevation: 0,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
-                                      side: BorderSide(color: context.appBorder),
+                                      side:
+                                          BorderSide(color: context.appBorder),
                                     ),
-                                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16),
                                   ),
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -691,11 +774,13 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                         'assets/icons/google_icon.png',
                                         height: 20,
                                         width: 20,
-                                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                        errorBuilder: (_, __, ___) =>
+                                            const SizedBox.shrink(),
                                       ),
                                       const SizedBox(width: 12),
                                       Text(
-                                        t.tr('continue_with_google', fallback: 'Continuar com o Google'),
+                                        t.tr('continue_with_google',
+                                            fallback: 'Continuar com o Google'),
                                         style: TextStyle(
                                           color: Color(0xFF191919),
                                           fontSize: 14,
@@ -714,8 +799,10 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
-                                    t.tr('dont_have_account', fallback: 'Não tem uma conta? '),
-                                    style: TextStyle(color: context.appTextSecondary),
+                                    t.tr('dont_have_account',
+                                        fallback: 'Não tem uma conta? '),
+                                    style: TextStyle(
+                                        color: context.appTextSecondary),
                                   ),
                                   TextButton(
                                     onPressed: () {
@@ -737,7 +824,9 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                               ),
                               const SizedBox(height: 16),
                               Text(
-                                t.tr('legal_disclaimer', fallback: 'O Desky é um cliente de terceiros independente e de código aberto, não sendo afiliado, endossado, patrocinado ou associado à Pallo Inc. ou ao Yeolpumta (YPT). Todas as marcas registradas pertencem aos seus respectivos proprietários.'),
+                                t.tr('legal_disclaimer',
+                                    fallback:
+                                        'O Desky é um cliente de terceiros independente e de código aberto, não sendo afiliado, endossado, patrocinado ou associado à Pallo Inc. ou ao Yeolpumta (YPT). Todas as marcas registradas pertencem aos seus respectivos proprietários.'),
                                 style: TextStyle(
                                   color: context.appTextMuted,
                                   fontSize: 11,
@@ -760,4 +849,3 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 }
-

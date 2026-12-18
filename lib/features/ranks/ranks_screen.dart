@@ -4,10 +4,13 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/theme/theme_component_ids.dart';
+import '../../core/theme/theme_spec.dart';
 import '../../core/localization/app_translation.dart';
 import '../../data/models/rank_entry_model.dart';
 import '../../data/repositories/rank_repository.dart';
 import '../../shared/widgets/studicon_avatar.dart';
+import '../../shared/widgets/screen_surface_box.dart';
 import '../auth/auth_notifier.dart';
 import '../settings/settings_notifier.dart';
 import 'widgets/heatmap_grid.dart';
@@ -421,13 +424,13 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
     ];
 
     return Expanded(
-      child: Container(
+      child: ScreenSurfaceBox(
+        screenId: ThemeComponentIds.screenRanks,
+        surfaceId: ThemeSurfaceIds.cards,
+        fallbackColor: context.appCard,
+        fallbackBorderColor: context.appBorder,
+        borderRadius: 16,
         padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: context.appCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: context.appBorder),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1174,13 +1177,13 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                       const SizedBox(height: 24),
 
                       // 24h Heatmap Component
-                      Container(
+                      ScreenSurfaceBox(
+                        screenId: ThemeComponentIds.screenRanks,
+                        surfaceId: ThemeSurfaceIds.cards,
+                        fallbackColor: context.appCard,
+                        fallbackBorderColor: context.appBorder,
+                        borderRadius: 16,
                         padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: context.appCard,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: context.appBorder),
-                        ),
                         child: HeatmapGrid(hourlyLogs: _hourlyLogs),
                       ),
                     ],
@@ -1190,13 +1193,13 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
           // Tab 3: Monthly Study Calendar
           SingleChildScrollView(
             padding: const EdgeInsets.all(32),
-            child: Container(
+            child: ScreenSurfaceBox(
+              screenId: ThemeComponentIds.screenRanks,
+              surfaceId: ThemeSurfaceIds.containers,
+              fallbackColor: context.appSurface,
+              fallbackBorderColor: context.appBorder,
+              borderRadius: 16,
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: context.appSurface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: context.appBorder),
-              ),
               child: StudyCalendar(
                 dailyStudyTimeMs: _calendarStudyMs,
                 month: _calendarMonth,

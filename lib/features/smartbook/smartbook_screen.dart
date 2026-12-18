@@ -4,9 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_component_ids.dart';
+import '../../core/theme/theme_spec.dart';
 import '../../core/localization/app_translation.dart';
 import '../flashcards/flashcard_notifier.dart';
 import '../flashcards/widgets/create_card_dialog.dart';
+import '../../shared/widgets/screen_surface_box.dart';
 
 class SmartBookScreen extends ConsumerStatefulWidget {
   final String? initialFilePath;
@@ -84,7 +87,9 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
     if (flashcardState.decks.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(t.tr('smartbook_need_deck_first', fallback: 'Crie um baralho de Flashcards primeiro para vincular anotações.')),
+          content: Text(t.tr('smartbook_need_deck_first',
+              fallback:
+                  'Crie um baralho de Flashcards primeiro para vincular anotações.')),
           backgroundColor: AppColors.error,
         ),
       );
@@ -97,13 +102,16 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
       context,
       onSave: (front, back, hint) {
         ref.read(flashcardNotifierProvider.notifier).createCard(
-          front: front.isNotEmpty ? front : '${t.tr("smartbook_ref", fallback: "Referência")}: $_documentTitle (${t.tr("page", fallback: "Página")} $_currentPage)',
-          back: back,
-          hint: hint,
-        );
+              front: front.isNotEmpty
+                  ? front
+                  : '${t.tr("smartbook_ref", fallback: "Referência")}: $_documentTitle (${t.tr("page", fallback: "Página")} $_currentPage)',
+              back: back,
+              hint: hint,
+            );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${t.tr("smartbook_card_saved", fallback: "Flashcard salvo no baralho")} "${firstDeck.title}"!'),
+            content: Text(
+                '${t.tr("smartbook_card_saved", fallback: "Flashcard salvo no baralho")} "${firstDeck.title}"!'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -126,8 +134,12 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                _documentTitle ?? t.tr('pdf_reader_title', fallback: 'Leitor de PDF'),
-                style: TextStyle(color: context.appTextPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+                _documentTitle ??
+                    t.tr('pdf_reader_title', fallback: 'Leitor de PDF'),
+                style: TextStyle(
+                    color: context.appTextPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -137,19 +149,26 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
           if (_currentFilePath != null) ...[
             IconButton(
               icon: Icon(
-                _bookmarks.contains(_currentPage) ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                color: _bookmarks.contains(_currentPage) ? Colors.amber : context.appTextSecondary,
+                _bookmarks.contains(_currentPage)
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_border_rounded,
+                color: _bookmarks.contains(_currentPage)
+                    ? Colors.amber
+                    : context.appTextSecondary,
               ),
-              tooltip: t.tr('smartbook_bookmark_page', fallback: 'Marcar Página'),
+              tooltip:
+                  t.tr('smartbook_bookmark_page', fallback: 'Marcar Página'),
               onPressed: _toggleBookmark,
             ),
             IconButton(
               icon: Icon(Icons.style_rounded, color: context.appPrimary),
-              tooltip: t.tr('smartbook_create_flashcard', fallback: 'Criar Flashcard desta Página'),
+              tooltip: t.tr('smartbook_create_flashcard',
+                  fallback: 'Criar Flashcard desta Página'),
               onPressed: _createFlashcardFromPage,
             ),
             IconButton(
-              icon: Icon(_isSearching ? Icons.close : Icons.search, color: context.appTextSecondary),
+              icon: Icon(_isSearching ? Icons.close : Icons.search,
+                  color: context.appTextSecondary),
               tooltip: t.tr('smartbook_search_pdf', fallback: 'Buscar no PDF'),
               onPressed: () {
                 setState(() {
@@ -173,38 +192,46 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(48),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   color: context.appSurfaceLight,
                   child: Row(
                     children: [
                       Expanded(
                         child: TextField(
                           controller: _searchController,
-                          style: TextStyle(color: context.appTextPrimary, fontSize: 14),
+                          style: TextStyle(
+                              color: context.appTextPrimary, fontSize: 14),
                           decoration: InputDecoration(
-                            hintText: t.tr('smartbook_search_hint', fallback: 'Digite o termo de busca...'),
+                            hintText: t.tr('smartbook_search_hint',
+                                fallback: 'Digite o termo de busca...'),
                             hintStyle: TextStyle(color: context.appTextMuted),
                             border: InputBorder.none,
                           ),
                           onSubmitted: (query) {
                             if (query.trim().isNotEmpty) {
-                              _searchResult = _pdfViewerController.searchText(query);
+                              _searchResult =
+                                  _pdfViewerController.searchText(query);
                               setState(() {});
                             }
                           },
                         ),
                       ),
-                      if (_searchResult != null && _searchResult!.hasResult) ...[
+                      if (_searchResult != null &&
+                          _searchResult!.hasResult) ...[
                         Text(
                           '${_searchResult!.currentInstanceIndex} / ${_searchResult!.totalInstanceCount}',
-                          style: TextStyle(color: context.appTextSecondary, fontSize: 12),
+                          style: TextStyle(
+                              color: context.appTextSecondary, fontSize: 12),
                         ),
                         IconButton(
-                          icon: Icon(Icons.navigate_before, color: context.appTextPrimary),
+                          icon: Icon(Icons.navigate_before,
+                              color: context.appTextPrimary),
                           onPressed: () => _searchResult?.previousInstance(),
                         ),
                         IconButton(
-                          icon: Icon(Icons.navigate_next, color: context.appTextPrimary),
+                          icon: Icon(Icons.navigate_next,
+                              color: context.appTextPrimary),
                           onPressed: () => _searchResult?.nextInstance(),
                         ),
                       ],
@@ -214,8 +241,10 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
               )
             : null,
       ),
-      body: _currentFilePath == null ? _buildEmptyView(t) : _buildPdfViewerArea(),
-      bottomNavigationBar: _currentFilePath != null ? _buildControlBar(t) : null,
+      body:
+          _currentFilePath == null ? _buildEmptyView(t) : _buildPdfViewerArea(),
+      bottomNavigationBar:
+          _currentFilePath != null ? _buildControlBar(t) : null,
     );
   }
 
@@ -224,13 +253,13 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
+          ScreenSurfaceBox(
+            screenId: ThemeComponentIds.screenSmartbook,
+            surfaceId: ThemeSurfaceIds.cards,
+            fallbackColor: context.appSurface,
+            fallbackBorderColor: context.appBorder,
+            borderRadius: 20,
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: context.appSurface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: context.appBorder),
-            ),
             child: Icon(
               Icons.picture_as_pdf_rounded,
               size: 80,
@@ -239,14 +268,20 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            t.tr('pdf_reader_empty_title', fallback: 'Leitor de PDF (Materiais e Apostilas)'),
-            style: TextStyle(color: context.appTextPrimary, fontSize: 20, fontWeight: FontWeight.bold),
+            t.tr('pdf_reader_empty_title',
+                fallback: 'Leitor de PDF (Materiais e Apostilas)'),
+            style: TextStyle(
+                color: context.appTextPrimary,
+                fontSize: 20,
+                fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Text(
-              t.tr('pdf_reader_empty_desc', fallback: 'Abra arquivos PDF do seu computador para estudar com zoom, páginas, marcadores e gerar flashcards.'),
+              t.tr('pdf_reader_empty_desc',
+                  fallback:
+                      'Abra arquivos PDF do seu computador para estudar com zoom, páginas, marcadores e gerar flashcards.'),
               style: TextStyle(color: context.appTextSecondary, fontSize: 14),
               textAlign: TextAlign.center,
             ),
@@ -254,12 +289,19 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
           const SizedBox(height: 24),
           ElevatedButton.icon(
             onPressed: _pickPdfFile,
-            icon: Icon(Icons.folder_open_rounded, color: Theme.of(context).colorScheme.onPrimary),
-            label: Text(t.tr('smartbook_select_pdf_btn', fallback: 'Selecionar Arquivo PDF'), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold)),
+            icon: Icon(Icons.folder_open_rounded,
+                color: Theme.of(context).colorScheme.onPrimary),
+            label: Text(
+                t.tr('smartbook_select_pdf_btn',
+                    fallback: 'Selecionar Arquivo PDF'),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onPrimary,
+                    fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
               backgroundColor: context.appPrimary,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
           ),
         ],
@@ -298,23 +340,33 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
           Row(
             children: [
               IconButton(
-                icon: Icon(Icons.navigate_before_rounded, color: context.appTextPrimary),
-                onPressed: _currentPage > 1 ? () => _pdfViewerController.previousPage() : null,
+                icon: Icon(Icons.navigate_before_rounded,
+                    color: context.appTextPrimary),
+                onPressed: _currentPage > 1
+                    ? () => _pdfViewerController.previousPage()
+                    : null,
               ),
               Text(
                 '${t.tr("page", fallback: "Página")} $_currentPage / $_pageCount',
-                style: TextStyle(color: context.appTextPrimary, fontWeight: FontWeight.w600, fontSize: 13),
+                style: TextStyle(
+                    color: context.appTextPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13),
               ),
               IconButton(
-                icon: Icon(Icons.navigate_next_rounded, color: context.appTextPrimary),
-                onPressed: _currentPage < _pageCount ? () => _pdfViewerController.nextPage() : null,
+                icon: Icon(Icons.navigate_next_rounded,
+                    color: context.appTextPrimary),
+                onPressed: _currentPage < _pageCount
+                    ? () => _pdfViewerController.nextPage()
+                    : null,
               ),
             ],
           ),
           Row(
             children: [
               IconButton(
-                icon: Icon(Icons.zoom_out_rounded, color: context.appTextSecondary),
+                icon: Icon(Icons.zoom_out_rounded,
+                    color: context.appTextSecondary),
                 tooltip: t.tr('smartbook_zoom_out', fallback: 'Reduzir Zoom'),
                 onPressed: () {
                   if (_pdfViewerController.zoomLevel > 1.0) {
@@ -323,14 +375,16 @@ class _SmartBookScreenState extends ConsumerState<SmartBookScreen> {
                 },
               ),
               IconButton(
-                icon: Icon(Icons.zoom_in_rounded, color: context.appTextSecondary),
+                icon: Icon(Icons.zoom_in_rounded,
+                    color: context.appTextSecondary),
                 tooltip: t.tr('smartbook_zoom_in', fallback: 'Aumentar Zoom'),
                 onPressed: () {
                   _pdfViewerController.zoomLevel += 0.25;
                 },
               ),
               IconButton(
-                icon: Icon(Icons.restart_alt_rounded, color: context.appTextSecondary),
+                icon: Icon(Icons.restart_alt_rounded,
+                    color: context.appTextSecondary),
                 tooltip: t.tr('smartbook_zoom_reset', fallback: 'Resetar Zoom'),
                 onPressed: () {
                   _pdfViewerController.zoomLevel = 1.0;

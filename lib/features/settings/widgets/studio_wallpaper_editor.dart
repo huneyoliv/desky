@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/theme_spec.dart';
+import '../../../core/localization/app_translation.dart';
 import '../theme_studio_controller.dart';
 import 'studio_surface_editor.dart';
 
@@ -18,6 +19,7 @@ class WallpaperEditor extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(themeStudioDraftProvider);
+    final t = ref.watch(appTranslationProvider);
     final root = state.spec.wallpaper;
     final effective = root.forScreen(screenId);
     final scoped = root.perScreen.containsKey(screenId);
@@ -26,10 +28,37 @@ class WallpaperEditor extends ConsumerWidget {
       child: ListView(
         shrinkWrap: true,
         children: [
+          // Scope first: it decides what every control below actually edits.
+          // Burying it at the end of the panel made it look like the sliders
+          // always changed the global wallpaper.
+          SwitchListTile(
+            title: Text(
+              t.tr(
+                'studio_scope_screen_only',
+                fallback: 'Aplicar apenas nesta tela',
+              ),
+            ),
+            subtitle: Text(
+              scoped
+                  ? t.tr(
+                      'studio_scope_override',
+                      fallback:
+                          'Esta tela tem fundo próprio; o fundo global fica intacto',
+                    )
+                  : t.tr(
+                      'studio_scope_global',
+                      fallback: 'Editando o fundo global de todas as telas',
+                    ),
+            ),
+            value: scoped,
+            onChanged: (value) => _setScope(ref, value),
+          ),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
           _kindDropdown(ref, effective),
           if (effective.kind == 'color')
             StudioColorField(
-              label: 'Cor do fundo',
+              label: t.tr('studio_wallpaper_color', fallback: 'Cor do fundo'),
               value: effective.color,
               onChanged: (hex) => _commitWallpaper(ref, color: hex),
             ),
@@ -38,7 +67,9 @@ class WallpaperEditor extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.image),
-                  label: const Text('Importar imagem'),
+                  label: Text(
+                    t.tr('studio_import_image', fallback: 'Importar imagem'),
+                  ),
                   onPressed: () => _import(ref, kind: 'image'),
                 ),
               ),
@@ -48,56 +79,94 @@ class WallpaperEditor extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.movie),
-                  label: const Text('Importar vídeo'),
+                  label: Text(
+                    t.tr('studio_import_video', fallback: 'Importar vídeo'),
+                  ),
                   onPressed: () => _import(ref, kind: 'video'),
                 ),
               ),
             ]),
             const SizedBox(height: 4),
             Text(
-              'Nota: vídeos rodam em loop e sem áudio no app real; na prévia '
-              'do Studio o vídeo aparece como espaço reservado.',
+              t.tr(
+                'studio_video_note',
+                fallback: 'Nota: vídeos rodam em loop e sem áudio no app real; '
+                    'na prévia do Studio o vídeo aparece como espaço reservado.',
+              ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
           _fitDropdown(ref, effective),
-          _slider(ref, 'Escala', effective.scale, 4,
+          _slider(
+              ref,
+              t.tr('studio_scale', fallback: 'Escala'),
+              effective.scale,
+              4,
               (v) => _commitWallpaper(ref, scale: v, group: 'scale'),
               group: 'scale'),
-          _slider(ref, 'Posição horizontal', effective.offsetX, 1,
+          _slider(
+              ref,
+              t.tr('studio_offset_x', fallback: 'Posição horizontal'),
+              effective.offsetX,
+              1,
               (v) => _commitWallpaper(ref, offsetX: v, group: 'offsetX'),
-              min: -1, group: 'offsetX'),
-          _slider(ref, 'Posição vertical', effective.offsetY, 1,
+              min: -1,
+              group: 'offsetX'),
+          _slider(
+              ref,
+              t.tr('studio_offset_y', fallback: 'Posição vertical'),
+              effective.offsetY,
+              1,
               (v) => _commitWallpaper(ref, offsetY: v, group: 'offsetY'),
-              min: -1, group: 'offsetY'),
-          _slider(ref, 'Opacidade', effective.opacity, 1,
+              min: -1,
+              group: 'offsetY'),
+          _slider(
+              ref,
+              t.tr('studio_opacity', fallback: 'Opacidade'),
+              effective.opacity,
+              1,
               (v) => _commitWallpaper(ref, opacity: v, group: 'opacity'),
               group: 'opacity'),
-          _slider(ref, 'Brilho', effective.brightness, 3,
+          _slider(
+              ref,
+              t.tr('studio_brightness', fallback: 'Brilho'),
+              effective.brightness,
+              3,
               (v) => _commitWallpaper(ref, brightness: v, group: 'brightness'),
               group: 'brightness'),
-          _slider(ref, 'Contraste', effective.contrast, 3,
+          _slider(
+              ref,
+              t.tr('studio_contrast', fallback: 'Contraste'),
+              effective.contrast,
+              3,
               (v) => _commitWallpaper(ref, contrast: v, group: 'contrast'),
               group: 'contrast'),
-          _slider(ref, 'Saturação', effective.saturation, 3,
+          _slider(
+              ref,
+              t.tr('studio_saturation', fallback: 'Saturação'),
+              effective.saturation,
+              3,
               (v) => _commitWallpaper(ref, saturation: v, group: 'saturation'),
               group: 'saturation'),
-          _slider(ref, 'Desfoque do fundo', effective.blur, 30,
+          _slider(
+              ref,
+              t.tr('studio_wallpaper_blur', fallback: 'Desfoque do fundo'),
+              effective.blur,
+              30,
               (v) => _commitWallpaper(ref, blur: v, group: 'blur'),
               group: 'blur'),
-          _slider(ref, 'Escurecimento', effective.dim, 1,
+          _slider(
+              ref,
+              t.tr('studio_dim', fallback: 'Escurecimento'),
+              effective.dim,
+              1,
               (v) => _commitWallpaper(ref, dim: v, group: 'dim'),
               group: 'dim'),
           StudioColorField(
-            label: 'Sobreposição de cor',
+            label:
+                t.tr('studio_overlay_color', fallback: 'Sobreposição de cor'),
             value: effective.overlayColor,
             onChanged: (hex) => _commitWallpaper(ref, overlayColor: hex),
-          ),
-          SwitchListTile(
-            title: const Text('Aplicar apenas nesta tela'),
-            subtitle: const Text('Sobrescreve o fundo global para esta tela'),
-            value: scoped,
-            onChanged: (value) => _setScope(ref, value),
           ),
         ],
       ),
@@ -212,13 +281,28 @@ class WallpaperEditor extends ConsumerWidget {
   }
 
   Widget _kindDropdown(WidgetRef ref, ThemeWallpaper wallpaper) {
+    final t = ref.watch(appTranslationProvider);
     return DropdownButtonFormField<String>(
       initialValue: wallpaper.kind,
-      decoration: const InputDecoration(labelText: 'Tipo de fundo'),
-      items: const [
-        DropdownMenuItem(value: 'color', child: Text('Cor sólida')),
-        DropdownMenuItem(value: 'image', child: Text('Imagem')),
-        DropdownMenuItem(value: 'video', child: Text('Vídeo animado')),
+      decoration: InputDecoration(
+        labelText: t.tr('studio_wallpaper_type', fallback: 'Tipo de fundo'),
+      ),
+      items: [
+        DropdownMenuItem(
+          value: 'color',
+          child:
+              Text(t.tr('studio_wallpaper_kind_color', fallback: 'Cor sólida')),
+        ),
+        DropdownMenuItem(
+          value: 'image',
+          child: Text(t.tr('studio_wallpaper_kind_image', fallback: 'Imagem')),
+        ),
+        DropdownMenuItem(
+          value: 'video',
+          child: Text(
+            t.tr('studio_wallpaper_kind_video', fallback: 'Vídeo animado'),
+          ),
+        ),
       ],
       onChanged: (kind) {
         if (kind == null || kind == wallpaper.kind) return;
@@ -238,14 +322,29 @@ class WallpaperEditor extends ConsumerWidget {
   }
 
   Widget _fitDropdown(WidgetRef ref, ThemeWallpaper wallpaper) {
+    final t = ref.watch(appTranslationProvider);
     return DropdownButtonFormField<WallpaperFit>(
       initialValue: wallpaper.fit,
-      decoration: const InputDecoration(labelText: 'Enquadramento'),
-      items: const [
-        DropdownMenuItem(value: WallpaperFit.cover, child: Text('Preencher')),
-        DropdownMenuItem(value: WallpaperFit.contain, child: Text('Conter')),
-        DropdownMenuItem(value: WallpaperFit.fill, child: Text('Esticar')),
-        DropdownMenuItem(value: WallpaperFit.none, child: Text('Original')),
+      decoration: InputDecoration(
+        labelText: t.tr('studio_wallpaper_fit', fallback: 'Enquadramento'),
+      ),
+      items: [
+        DropdownMenuItem(
+          value: WallpaperFit.cover,
+          child: Text(t.tr('studio_fit_cover', fallback: 'Preencher')),
+        ),
+        DropdownMenuItem(
+          value: WallpaperFit.contain,
+          child: Text(t.tr('studio_fit_contain', fallback: 'Conter')),
+        ),
+        DropdownMenuItem(
+          value: WallpaperFit.fill,
+          child: Text(t.tr('studio_fit_fill', fallback: 'Esticar')),
+        ),
+        DropdownMenuItem(
+          value: WallpaperFit.none,
+          child: Text(t.tr('studio_fit_none', fallback: 'Original')),
+        ),
       ],
       onChanged: (fit) => fit == null ? null : _commitWallpaper(ref, fit: fit),
     );
@@ -275,22 +374,8 @@ ThemeSpec _withEffectiveWallpaper(
   );
 }
 
-ThemeSpec _withGlobalWallpaper(ThemeSpec spec, ThemeWallpaper wallpaper) {
-  return ThemeSpec(
-    id: spec.id,
-    name: spec.name,
-    author: spec.author,
-    description: spec.description,
-    version: spec.version,
-    basePresetId: spec.basePresetId,
-    palette: spec.palette,
-    typography: spec.typography,
-    wallpaper: wallpaper,
-    surfaces: spec.surfaces,
-    overrides: spec.overrides,
-    screenOverrides: spec.screenOverrides,
-  );
-}
+ThemeSpec _withGlobalWallpaper(ThemeSpec spec, ThemeWallpaper wallpaper) =>
+    spec.copyWith(wallpaper: wallpaper);
 
 ThemeWallpaper _copyWallpaper(
   ThemeWallpaper wallpaper, {
