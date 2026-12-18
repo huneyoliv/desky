@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_component_ids.dart';
+import '../../core/theme/theme_spec.dart';
 import '../../core/localization/app_translation.dart';
+import '../../shared/widgets/screen_surface_box.dart';
 import '../../data/models/flashcard_model.dart';
 import 'flashcard_notifier.dart';
 import 'flashcard_study_screen.dart';
@@ -21,7 +24,8 @@ class FlashcardsScreen extends ConsumerWidget {
       backgroundColor: context.appBackground,
       appBar: AppBar(
         title: Text(t.tr('flashcards', fallback: 'Flashcards'),
-            style: TextStyle(color: context.appTextPrimary, fontWeight: FontWeight.bold)),
+            style: TextStyle(
+                color: context.appTextPrimary, fontWeight: FontWeight.bold)),
         backgroundColor: context.appSurface,
         elevation: 0,
         actions: [
@@ -32,7 +36,8 @@ class FlashcardsScreen extends ConsumerWidget {
               CreateDeckDialog.show(
                 context,
                 onSave: (title, colorInt, desc) {
-                  notifier.createDeck(title: title, colorInt: colorInt, description: desc);
+                  notifier.createDeck(
+                      title: title, colorInt: colorInt, description: desc);
                 },
               );
             },
@@ -48,7 +53,8 @@ class FlashcardsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, WidgetRef ref, FlashcardNotifier notifier, AppTranslation t) {
+  Widget _buildEmptyState(BuildContext context, WidgetRef ref,
+      FlashcardNotifier notifier, AppTranslation t) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -57,11 +63,16 @@ class FlashcardsScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           Text(
             t.tr('no_flashcards', fallback: 'Nenhum baralho criado ainda'),
-            style: TextStyle(color: context.appTextPrimary, fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(
+                color: context.appTextPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Text(
-            t.tr('flashcard_desc', fallback: 'Crie baralhos e adicione cartões para acelerar seus estudos.'),
+            t.tr('flashcard_desc',
+                fallback:
+                    'Crie baralhos e adicione cartões para acelerar seus estudos.'),
             style: TextStyle(color: context.appTextSecondary, fontSize: 14),
           ),
           const SizedBox(height: 24),
@@ -70,17 +81,22 @@ class FlashcardsScreen extends ConsumerWidget {
               CreateDeckDialog.show(
                 context,
                 onSave: (title, colorInt, desc) {
-                  notifier.createDeck(title: title, colorInt: colorInt, description: desc);
+                  notifier.createDeck(
+                      title: title, colorInt: colorInt, description: desc);
                 },
               );
             },
-            icon: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary),
+            icon:
+                Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary),
             label: Text(t.tr('new_deck', fallback: 'Criar Baralho'),
-                style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold)),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onPrimary,
+                    fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
               backgroundColor: context.appPrimary,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
           ),
         ],
@@ -98,7 +114,9 @@ class FlashcardsScreen extends ConsumerWidget {
       padding: const EdgeInsets.all(24),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final crossAxisCount = constraints.maxWidth > 900 ? 3 : (constraints.maxWidth > 600 ? 2 : 1);
+          final crossAxisCount = constraints.maxWidth > 900
+              ? 3
+              : (constraints.maxWidth > 600 ? 2 : 1);
           return GridView.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
@@ -125,12 +143,12 @@ class FlashcardsScreen extends ConsumerWidget {
   ) {
     final notifier = ref.read(flashcardNotifierProvider.notifier);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: context.appCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.appBorder),
-      ),
+    return ScreenSurfaceBox(
+      screenId: ThemeComponentIds.screenFlashcards,
+      surfaceId: ThemeSurfaceIds.cards,
+      fallbackColor: context.appCard,
+      fallbackBorderColor: context.appBorder,
+      borderRadius: 16,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,7 +158,8 @@ class FlashcardsScreen extends ConsumerWidget {
               Container(
                 width: 14,
                 height: 14,
-                decoration: BoxDecoration(color: deck.color, shape: BoxShape.circle),
+                decoration:
+                    BoxDecoration(color: deck.color, shape: BoxShape.circle),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -156,7 +175,8 @@ class FlashcardsScreen extends ConsumerWidget {
                 ),
               ),
               PopupMenuButton<String>(
-                icon: Icon(Icons.more_vert, color: context.appTextSecondary, size: 20),
+                icon: Icon(Icons.more_vert,
+                    color: context.appTextSecondary, size: 20),
                 color: context.appSurface,
                 onSelected: (val) {
                   if (val == 'add') {
@@ -164,7 +184,8 @@ class FlashcardsScreen extends ConsumerWidget {
                     CreateCardDialog.show(
                       context,
                       onSave: (front, back, hint) {
-                        notifier.createCard(front: front, back: back, hint: hint);
+                        notifier.createCard(
+                            front: front, back: back, hint: hint);
                       },
                     );
                   } else if (val == 'delete') {
@@ -176,9 +197,11 @@ class FlashcardsScreen extends ConsumerWidget {
                     value: 'add',
                     child: Row(
                       children: [
-                        Icon(Icons.add_circle_outline, color: context.appPrimary, size: 18),
+                        Icon(Icons.add_circle_outline,
+                            color: context.appPrimary, size: 18),
                         const SizedBox(width: 8),
-                        Text(t.tr('add_card', fallback: 'Adicionar Cartão'), style: TextStyle(color: context.appTextPrimary)),
+                        Text(t.tr('add_card', fallback: 'Adicionar Cartão'),
+                            style: TextStyle(color: context.appTextPrimary)),
                       ],
                     ),
                   ),
@@ -186,9 +209,11 @@ class FlashcardsScreen extends ConsumerWidget {
                     value: 'delete',
                     child: Row(
                       children: [
-                        const Icon(Icons.delete_outline, color: AppColors.error, size: 18),
+                        const Icon(Icons.delete_outline,
+                            color: AppColors.error, size: 18),
                         const SizedBox(width: 8),
-                        Text(t.tr('delete_deck', fallback: 'Excluir Baralho'), style: TextStyle(color: AppColors.error)),
+                        Text(t.tr('delete_deck', fallback: 'Excluir Baralho'),
+                            style: TextStyle(color: AppColors.error)),
                       ],
                     ),
                   ),
@@ -218,17 +243,24 @@ class FlashcardsScreen extends ConsumerWidget {
                   await notifier.selectDeck(deck);
                   if (context.mounted) {
                     Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const FlashcardStudyScreen()),
+                      MaterialPageRoute(
+                          builder: (_) => const FlashcardStudyScreen()),
                     );
                   }
                 },
-                icon: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
+                icon: Icon(Icons.play_arrow_rounded,
+                    color: Colors.white, size: 18),
                 label: Text(t.tr('study', fallback: 'Estudar'),
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: deck.color,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ],

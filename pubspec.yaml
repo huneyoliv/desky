@@ -2,7 +2,7 @@ name: desky
 description: "Desky - Focus & Study Timer Desktop Client"
 publish_to: 'none'
 
-version: 1.2.1+20
+version: 1.2.6+25
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -43,7 +43,10 @@ dependencies:
   # que a tela (ja vinha como dependencia transitiva do window_manager).
   screen_retriever: ^0.1.9
 
+  archive: ^4.0.9
   crypto: ^3.0.3
+  path: ^1.9.1
+  uuid: ^4.6.0
   google_sign_in: ^6.2.1
   sign_in_with_apple: ^6.1.1
   flutter_dotenv: ^5.2.1
@@ -64,6 +67,7 @@ dependencies:
   media_kit_libs_windows_video: 1.0.11
   media_kit_libs_macos_video: 1.1.4
   media_kit_libs_linux: 1.2.1
+  cryptography: ^2.9.0
 
 dev_dependencies:
   flutter_test:
@@ -82,7 +86,7 @@ msix_config:
   publisher_display_name: Desky
   identity_name: DevHuney.Desky
   publisher: CN=B81D5CBC-296B-44D2-9E7C-AF85E6AF4AD8
-  msix_version: 1.2.1.0
+  msix_version: 1.2.6.0
   # O msix emite BackgroundColor="transparent" no manifesto, entao o Windows
   # pinta o bloco com a cor de destaque. Um icone com cantos transparentes
   # deixava esse azul aparecer e o bloco parecia quebrado na Store; este arquivo

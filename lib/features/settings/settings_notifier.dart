@@ -25,7 +25,8 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   final SettingsRepository _repository;
 
   SettingsNotifier(this._repository)
-      : super(SettingsState(selectedLanguage: _repository.getInitialLanguage())) {
+      : super(
+            SettingsState(selectedLanguage: _repository.getInitialLanguage())) {
     init();
   }
 
@@ -69,7 +70,8 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         showRestTime: showRestTime,
         wakeNotifications: wakeNotifications,
         soundEffects: soundEffects,
-        blockedUsers: blockedUsers.isNotEmpty ? blockedUsers : state.blockedUsers,
+        blockedUsers:
+            blockedUsers.isNotEmpty ? blockedUsers : state.blockedUsers,
         discordRpcEnabled: discordRpc,
         obsOverlayMode: obsOverlayMode,
         classicYptLook: classicYptLook,
@@ -91,8 +93,19 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     try {
       final countries = await _repository.fetchCountries();
       if (!mounted) return;
+      // This list is authoritative. A country saved with an id from the old
+      // offline list (telephone calling codes) makes every country-scoped
+      // request — rankings, group discovery, categories — answer HTTP 500, so
+      // re-resolve the selection by its ISO code and persist the correction.
+      final selected =
+          _authoritativeSelection(state.selectedCountry, countries);
+      if (selected.id != state.selectedCountry.id) {
+        await _repository.saveCountry(selected);
+      }
+      if (!mounted) return;
       state = state.copyWith(
         availableCountries: countries,
+        selectedCountry: selected,
         isLoadingCountries: false,
       );
     } catch (e) {
@@ -102,6 +115,32 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         errorMessage: e.toString(),
       );
     }
+  }
+
+  /// The API's own record for [selected]'s country code, or [selected] when the
+  /// code is not in the list (a custom country keeps whatever it had).
+  static CountryModel _authoritativeSelection(
+    CountryModel selected,
+    List<CountryModel> countries,
+  ) {
+    for (final country in countries) {
+      if (country.code.toUpperCase() != selected.code.toUpperCase()) continue;
+      if (country.id == selected.id) return selected;
+      return CountryModel(
+        id: country.id,
+        name: country.name.isNotEmpty ? country.name : selected.name,
+        code: selected.code,
+        timezone:
+            country.timezone.isNotEmpty ? country.timezone : selected.timezone,
+        continent: country.continent,
+        gmtOffset: country.gmtOffset ?? selected.gmtOffset,
+        startGmt: country.startGmt,
+        endGmt: country.endGmt,
+        startTime: country.startTime ?? selected.startTime,
+        multiCountries: country.multiCountries,
+      );
+    }
+    return selected;
   }
 
   Future<void> loadCategories({int? countryId, String? language}) async {
@@ -239,7 +278,10 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   }
 
   Future<void> blockUser(String nickname) async {
-    if (nickname.trim().isEmpty || state.blockedUsers.contains(nickname.trim())) return;
+    if (nickname.trim().isEmpty ||
+        state.blockedUsers.contains(nickname.trim())) {
+      return;
+    }
     final updated = [...state.blockedUsers, nickname.trim()];
     state = state.copyWith(blockedUsers: updated);
     await _repository.saveBlockedUsers(updated);

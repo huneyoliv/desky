@@ -454,6 +454,15 @@ class AppTranslation {
     'unread': {'pt': "não lidas"},
     'view_other_region_groups': {'pt': "Ver grupos de outra região"},
 
+    'obs_overlay_minimize_hint': {
+      'pt': 'Modo overlay do OBS ativo: os pedidos de minimizar (barra de título, taskbar e menu) vão para o fundo da ordem z, para a captura do OBS continuar rodando.',
+      'en': 'OBS overlay mode is on: minimize requests (title bar, taskbar and menu) are sent to the back of the z-order so the OBS capture keeps running.',
+    },
+    'obs_overlay_disable_action': {
+      'pt': 'Desativar agora',
+      'en': 'Disable now',
+    },
+
     'today_total': {
       'pt': 'Total de Hoje',
       'en': 'Today\'s Total',

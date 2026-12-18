@@ -34,7 +34,8 @@ class AppColors {
   // Brand Colors — Lilac/Lavender from logo background as Primary
   static const Color primary = Color(0xFFA78BFA); // Vibrant Lilac
   static const Color primaryDark = Color(0xFF6D4CA7);
-  static const Color primaryLight = Color(0xFFCFD3F0); // Pastel Periwinkle/Lavender from logo
+  static const Color primaryLight =
+      Color(0xFFCFD3F0); // Pastel Periwinkle/Lavender from logo
 
   // Secondary / Accent — Slate Blue from the hourglass facets
   static const Color accent = Color(0xFF6D8DBA);

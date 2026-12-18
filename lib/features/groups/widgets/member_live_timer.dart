@@ -10,9 +10,14 @@ import 'package:flutter/material.dart';
 /// paused and only when the API reported a parseable start; in every other case
 /// it renders [staticLabel], the display that existed before.
 ///
-/// The counter deliberately uses nothing but `dl.st`: the meaning and unit of
-/// the member accumulators (`sm`, `am`, `mm`) could not be confirmed, so they
-/// are not interpreted here.
+/// [baseMs] is the study time the member had **before this session** (`dl.sm`,
+/// which the API reports for finished sessions only). The counter shows
+/// `baseMs + elapsed`, so starting a new session continues from the accumulated
+/// total instead of dropping back to zero.
+///
+/// The counter deliberately uses nothing but `dl.st` and `dl.sm`: the meaning
+/// and unit of the other member accumulators (`am`, `mm`, `cm`) could not be
+/// confirmed, so they are not interpreted here.
 class MemberLiveTimer extends StatefulWidget {
   const MemberLiveTimer({
     super.key,
@@ -22,6 +27,7 @@ class MemberLiveTimer extends StatefulWidget {
     required this.staticLabel,
     required this.activePrefix,
     required this.style,
+    this.baseMs = 0,
     this.nowProvider = defaultNow,
   });
 
@@ -31,6 +37,9 @@ class MemberLiveTimer extends StatefulWidget {
   final String staticLabel;
   final String activePrefix;
   final TextStyle style;
+
+  /// Study time accumulated before the running session, in milliseconds.
+  final int baseMs;
   final DateTime Function() nowProvider;
 
   static DateTime defaultNow() => DateTime.now();
@@ -85,8 +94,11 @@ class _MemberLiveTimerState extends State<MemberLiveTimer> {
       return Text(widget.staticLabel, style: widget.style);
     }
     final elapsed = widget.nowProvider().difference(widget.sessionStartedAt!);
+    // Accumulated time first: a new session continues the day's total instead
+    // of restarting the display at zero.
+    final total = Duration(milliseconds: widget.baseMs) + elapsed;
     return Text(
-      '${widget.activePrefix} (${formatElapsed(elapsed)})',
+      '${widget.activePrefix} (${formatElapsed(total)})',
       style: widget.style,
     );
   }

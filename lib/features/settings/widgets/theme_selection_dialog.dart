@@ -1,9 +1,17 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_translation.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/custom_theme.dart';
+import '../../../core/theme/custom_theme_providers.dart';
+import '../../../core/theme/custom_theme_store.dart';
 import '../../../core/theme/theme_palette.dart';
+import '../../../core/theme/theme_signing.dart';
+import '../../../core/theme/theme_signing_providers.dart';
 import '../theme_notifier.dart';
+import '../../../core/theme/dky_codec.dart';
+import 'theme_studio_screen.dart';
 
 class ThemeSelectionDialog extends ConsumerWidget {
   const ThemeSelectionDialog({super.key});
@@ -20,7 +28,12 @@ class ThemeSelectionDialog extends ConsumerWidget {
     final t = ref.watch(appTranslationProvider);
     final activeTheme = ref.watch(themeNotifierProvider);
     final themeNotifier = ref.read(themeNotifierProvider.notifier);
-    final systemMode = ref.watch(themeNotifierProvider.notifier).isSystemMode;
+    final customCatalog = ref.watch(customThemeCatalogProvider);
+    final customThemes = customCatalog.asData?.value ?? const <CustomTheme>[];
+    // Custom themes (Theme Studio, import, editing) are offered right after
+    // the built-in presets: one header row plus one tile per installed theme.
+    final customHeaderIndex = DeskyThemePalette.presets.length;
+    final itemCount = customHeaderIndex + 1 + customThemes.length;
 
     return Dialog(
       backgroundColor: activeTheme.card,
@@ -38,7 +51,8 @@ class ThemeSelectionDialog extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.palette_outlined, color: activeTheme.primary, size: 24),
+                Icon(Icons.palette_outlined,
+                    color: activeTheme.primary, size: 24),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -54,8 +68,10 @@ class ThemeSelectionDialog extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         t.tr('theme_appearance_desc',
-                            fallback: 'Personalize a paleta visual e cores do aplicativo'),
-                        style: TextStyle(color: activeTheme.textSecondary, fontSize: 12),
+                            fallback:
+                                'Personalize a paleta visual e cores do aplicativo'),
+                        style: TextStyle(
+                            color: activeTheme.textSecondary, fontSize: 12),
                       ),
                     ],
                   ),
@@ -70,20 +86,17 @@ class ThemeSelectionDialog extends ConsumerWidget {
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
-                itemCount: DeskyThemePalette.presets.length + 1,
+                itemCount: itemCount,
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return _SystemThemeTile(
-                      palette: activeTheme,
-                      selected: systemMode,
-                      title: t.tr('theme_system', fallback: 'Sistema'),
-                      subtitle: t.tr('theme_system_desc',
-                          fallback: 'Segue o tema claro ou escuro do sistema'),
-                      onTap: themeNotifier.setSystemTheme,
-                    );
+                  if (index >= customHeaderIndex) {
+                    if (index == customHeaderIndex) {
+                      return _buildCustomHeader(context, ref, activeTheme);
+                    }
+                    final custom = customThemes[index - customHeaderIndex - 1];
+                    return _buildCustomTile(context, ref, activeTheme, custom);
                   }
-                  final preset = DeskyThemePalette.presets[index - 1];
+                  final preset = DeskyThemePalette.presets[index];
                   final isSelected = preset.id == activeTheme.id;
 
                   return InkWell(
@@ -92,12 +105,18 @@ class ThemeSelectionDialog extends ConsumerWidget {
                     },
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      // Tile chrome follows the ACTIVE palette so light
+                      // presets do not look like light-mode buttons inside a
+                      // dark app; the swatches preview the preset colors.
                       decoration: BoxDecoration(
-                        color: preset.surface,
+                        color: activeTheme.surface,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isSelected ? preset.primary : preset.border,
+                          color: isSelected
+                              ? activeTheme.primary
+                              : activeTheme.border,
                           width: isSelected ? 2 : 1,
                         ),
                       ),
@@ -109,13 +128,20 @@ class ThemeSelectionDialog extends ConsumerWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: isSelected ? preset.primary : preset.textMuted,
+                                color: isSelected
+                                    ? activeTheme.primary
+                                    : activeTheme.textMuted,
                                 width: 2,
                               ),
-                              color: isSelected ? preset.primary : Colors.transparent,
+                              color: isSelected
+                                  ? activeTheme.primary
+                                  : Colors.transparent,
                             ),
                             child: isSelected
-                                ? Icon(Icons.check, size: 14, color: Theme.of(context).colorScheme.onPrimary)
+                                ? Icon(Icons.check,
+                                    size: 14,
+                                    color:
+                                        Theme.of(context).colorScheme.onPrimary)
                                 : null,
                           ),
                           const SizedBox(width: 14),
@@ -126,9 +152,11 @@ class ThemeSelectionDialog extends ConsumerWidget {
                                 Text(
                                   t.tr(preset.nameKey, fallback: preset.id),
                                   style: TextStyle(
-                                    color: preset.textPrimary,
+                                    color: activeTheme.textPrimary,
                                     fontSize: 14,
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
                                   ),
                                 ),
                               ],
@@ -137,13 +165,18 @@ class ThemeSelectionDialog extends ConsumerWidget {
                           // Color preview pills
                           Row(
                             children: [
-                              _buildColorSwatch(context, preset.background, 'BG'),
+                              _buildColorSwatch(
+                                  context, preset.background, 'BG'),
                               const SizedBox(width: 4),
-                              _buildColorSwatch(context, preset.surfaceLight, 'Surface'),
+                              _buildColorSwatch(
+                                  context, preset.surfaceLight, 'Surface'),
                               const SizedBox(width: 4),
-                              _buildColorSwatch(context, preset.primary, 'Primary', isPrimary: true),
+                              _buildColorSwatch(
+                                  context, preset.primary, 'Primary',
+                                  isPrimary: true),
                               const SizedBox(width: 4),
-                              _buildColorSwatch(context, preset.accent, 'Accent'),
+                              _buildColorSwatch(
+                                  context, preset.accent, 'Accent'),
                             ],
                           ),
                         ],
@@ -160,12 +193,16 @@ class ThemeSelectionDialog extends ConsumerWidget {
                 onPressed: () => Navigator.of(context).pop(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: activeTheme.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 child: Text(
                   t.tr('close_btn', fallback: 'Done'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimary,
+                      fontWeight: FontWeight.bold),
                 ),
               ),
             ),
@@ -175,7 +212,289 @@ class ThemeSelectionDialog extends ConsumerWidget {
     );
   }
 
-  Widget _buildColorSwatch(BuildContext context, Color color, String tooltip, {bool isPrimary = false}) {
+  Widget _buildCustomHeader(
+      BuildContext context, WidgetRef ref, DeskyThemePalette palette) {
+    final t = ref.watch(appTranslationProvider);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              t.tr('theme_custom_section', fallback: 'Temas customizados'),
+              style: TextStyle(
+                color: palette.textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: () => _importTheme(context, ref),
+            icon: const Icon(Icons.file_open_outlined, size: 18),
+            label: Text(t.tr('theme_custom_import', fallback: 'Importar')),
+          ),
+          IconButton(
+            tooltip: 'Minha assinatura de temas',
+            onPressed: () => _showSigningIdentity(context, ref),
+            icon: const Icon(Icons.key_outlined),
+          ),
+          ElevatedButton.icon(
+            onPressed: () => _openEditor(context, ref),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: palette.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            ),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(t.tr('theme_custom_create', fallback: 'Criar')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCustomTile(BuildContext context, WidgetRef ref,
+      DeskyThemePalette active, CustomTheme theme) {
+    final isSelected = active.id == theme.palette.id;
+    return InkWell(
+      onTap: () =>
+          ref.read(themeNotifierProvider.notifier).setCustomTheme(theme),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        // Chrome follows the ACTIVE palette, consistent with preset tiles.
+        decoration: BoxDecoration(
+          color: active.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? active.primary : active.border,
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    theme.name,
+                    style: TextStyle(
+                      color: active.textPrimary,
+                      fontSize: 14,
+                      fontWeight:
+                          isSelected ? FontWeight.bold : FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'por ${theme.author}',
+                    style: TextStyle(color: active.textSecondary, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Editar',
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  color: active.textSecondary,
+                  onPressed: () => _openExistingEditor(context, ref, theme),
+                ),
+                IconButton(
+                  tooltip: 'Exportar',
+                  icon: const Icon(Icons.ios_share, size: 18),
+                  color: active.textSecondary,
+                  onPressed: () => _exportTheme(context, ref, theme),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _importTheme(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['dky'],
+      );
+      final path = picked?.files.single.path;
+      if (path == null || path.isEmpty) return;
+      final store = ref.read(customThemeStoreProvider);
+      CustomThemeImportResult result;
+      try {
+        result = await store.importDky(path);
+      } on UntrustedThemeSignerException catch (pending) {
+        if (!context.mounted) return;
+        final trusted = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Confiar no signatário?'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'O pacote tem uma assinatura válida, mas esta identidade '
+                    'ainda não é confiável. Confira o fingerprint com quem '
+                    'compartilhou o tema. A assinatura garante integridade e '
+                    'autoria da chave; os arquivos também passarão pela '
+                    'validação de segurança do Desky.',
+                  ),
+                  const SizedBox(height: 16),
+                  SelectableText(
+                    formatThemeFingerprint(pending.signature.keyId),
+                    style: const TextStyle(fontFamily: 'monospace'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Confiar e importar'),
+              ),
+            ],
+          ),
+        );
+        if (trusted != true) return;
+        await ref.read(themeSigningServiceProvider).trust(pending.signature);
+        result = await store.importDky(path);
+      }
+      ref.invalidate(customThemeCatalogProvider);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            result.deduplicated
+                ? 'Tema já estava instalado.'
+                : 'Tema "${result.theme.name}" importado com assinatura verificada.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Falha ao importar tema: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showSigningIdentity(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final identity = await ref.read(themeSigningServiceProvider).getIdentity();
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Minha assinatura de temas'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Compartilhe este fingerprint público para que outra instalação '
+              'confira a origem dos seus pacotes. A chave privada não sai '
+              'deste dispositivo.',
+            ),
+            const SizedBox(height: 16),
+            SelectableText(
+              formatThemeFingerprint(identity.keyId),
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Fechar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openEditor(BuildContext context, WidgetRef ref) async {
+    final palette = ref.read(themeNotifierProvider);
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ThemeStudioScreen(
+          initialSpec: DkyCodec.initialSpecFromPalette(palette),
+        ),
+      ),
+    );
+    ref.invalidate(customThemeCatalogProvider);
+  }
+
+  Future<void> _openExistingEditor(
+    BuildContext context,
+    WidgetRef ref,
+    CustomTheme theme,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final store = ref.read(customThemeStoreProvider);
+      final spec = await store.loadSpec(theme.id);
+      if (spec == null) throw StateError('Tema instalado não encontrado.');
+      final resources = await store.loadSpecResources(theme.id);
+      if (!context.mounted) return;
+      await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ThemeStudioScreen(
+            initialSpec: spec,
+            initialResources: resources,
+          ),
+        ),
+      );
+      ref.invalidate(customThemeCatalogProvider);
+    } catch (error) {
+      if (context.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Falha ao abrir o tema: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _exportTheme(
+      BuildContext context, WidgetRef ref, CustomTheme theme) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final safeName = theme.name.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final path = await FilePicker.saveFile(
+        fileName: '$safeName.dky',
+      );
+      if (path == null || path.isEmpty) return;
+      await ref.read(customThemeStoreProvider).exportTheme(theme.id, path);
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Tema exportado com sucesso.')));
+    } catch (error) {
+      messenger.showSnackBar(
+          SnackBar(content: Text('Falha ao exportar tema: $error')));
+    }
+  }
+
+  Widget _buildColorSwatch(BuildContext context, Color color, String tooltip,
+      {bool isPrimary = false}) {
     return Container(
       width: isPrimary ? 24 : 18,
       height: isPrimary ? 24 : 18,
@@ -196,69 +515,3 @@ class ThemeSelectionDialog extends ConsumerWidget {
     );
   }
 }
-
-class _SystemThemeTile extends StatelessWidget {
-  final DeskyThemePalette palette;
-  final bool selected;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _SystemThemeTile({
-    required this.palette,
-    required this.selected,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? palette.primary : palette.border,
-            width: selected ? 2 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              selected ? Icons.brightness_auto : Icons.brightness_auto_outlined,
-              color: palette.primary,
-              size: 22,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: palette.textPrimary,
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(color: palette.textSecondary, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-

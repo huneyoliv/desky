@@ -161,10 +161,16 @@ Uint8List _readFrame(int handle) {
   return _readExact(handle, length);
 }
 
-void _serve(int handle) {
+void _serve(int handle, SendPort readySignal) {
   try {
-    if (_Native.connectNamedPipe(handle, nullptr) == 0) {
-      throw StateError('ConnectNamedPipe failed');
+    readySignal.send(null);
+    final getLastError = _Native.getLastError;
+    final connectResult = _Native.connectNamedPipe(handle, nullptr);
+    final connectError = connectResult == 0 ? getLastError() : 0;
+    // ERROR_PIPE_CONNECTED (535): the client won the race and is already connected.
+    // https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-connectnamedpipe
+    if (connectResult == 0 && connectError != 535) {
+      throw StateError('ConnectNamedPipe failed: error=$connectError');
     }
     stderr.writeln('SERVER: client connected');
     final handshake =
@@ -214,7 +220,9 @@ void main() {
       expect(handle, isNot(-1), reason: 'No discord-ipc-N endpoint available');
 
       var serverDone = false;
-      final server = Isolate.run(() => _serve(handle))
+      final serverReady = ReceivePort();
+      final readyPort = serverReady.sendPort;
+      final server = Isolate.run(() => _serve(handle, readyPort))
           .whenComplete(() => serverDone = true);
       server.catchError((Object error) {
         stderr.writeln('SERVER_ERROR: $error');
@@ -224,6 +232,9 @@ void main() {
         handshakeTimeout: const Duration(seconds: 10),
       );
       try {
+        // Do not let the client race ahead of the server's ConnectNamedPipe call.
+        await serverReady.first.timeout(const Duration(seconds: 10));
+        serverReady.close();
         await service.connect().timeout(const Duration(seconds: 20));
         expect(service.isConnected, isTrue);
         await service
@@ -237,6 +248,7 @@ void main() {
             .timeout(const Duration(seconds: 10));
         await server.timeout(const Duration(seconds: 10));
       } finally {
+        serverReady.close();
         service.dispose();
         if (!serverDone) {
           _Native.closeHandle(handle);

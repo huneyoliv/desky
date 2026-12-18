@@ -19,6 +19,7 @@ import '../../data/models/sticker_model.dart';
 import '../../shared/widgets/studicon_avatar.dart';
 import '../../core/cdn/cdn_resolver.dart';
 import '../auth/auth_notifier.dart';
+import '../timer/timer_notifier.dart';
 
 final groupRepositoryProvider = Provider<GroupRepository>((ref) {
   return GroupRepository();
@@ -58,7 +59,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     final newMsg = ChatMessageModel(
       id: DateTime.now().millisecondsSinceEpoch,
       senderId: user?.id ?? 1,
-      senderName: user?.name ?? t.tr('you', fallback: trMsg('common_you', fallback: 'Você')),
+      senderName: user?.name ??
+          t.tr('you', fallback: trMsg('common_you', fallback: 'Você')),
       studiconId: user?.studiconId ?? -1,
       message: '',
       stickerUrl: sticker.url,
@@ -72,7 +74,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
 
     await _sendWithRollback(
       newMsg,
-      (repo) => repo.sendMessage(groupId: widget.group.id, stickerUrl: sticker.url),
+      (repo) =>
+          repo.sendMessage(groupId: widget.group.id, stickerUrl: sticker.url),
     );
   }
 
@@ -89,11 +92,13 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _chatMessages = _chatMessages.where((m) => m.id != optimistic.id).toList();
+        _chatMessages =
+            _chatMessages.where((m) => m.id != optimistic.id).toList();
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(t.tr('group_send_message_failed', fallback: 'Falha ao enviar mensagem')),
+          content: Text(t.tr('group_send_message_failed',
+              fallback: 'Falha ao enviar mensagem')),
           backgroundColor: AppColors.error,
         ),
       );
@@ -109,7 +114,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(t.tr('joined_group_success', fallback: 'Você entrou no grupo com sucesso!')),
+            content: Text(t.tr('joined_group_success',
+                fallback: 'Você entrou no grupo com sucesso!')),
             backgroundColor: context.appPrimary,
           ),
         );
@@ -119,7 +125,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(t.tr('joined_group_failed', fallback: 'Não foi possível entrar no grupo.')),
+            content: Text(t.tr('joined_group_failed',
+                fallback: 'Não foi possível entrar no grupo.')),
             backgroundColor: AppColors.error,
           ),
         );
@@ -133,20 +140,24 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: context.appCard,
-        title: Text(t.tr('leave_group', fallback: 'Sair do Grupo'), style: TextStyle(color: context.appTextPrimary)),
+        title: Text(t.tr('leave_group', fallback: 'Sair do Grupo'),
+            style: TextStyle(color: context.appTextPrimary)),
         content: Text(
-          t.tr('leave_group_confirm', fallback: 'Tem certeza que deseja sair deste grupo?'),
+          t.tr('leave_group_confirm',
+              fallback: 'Tem certeza que deseja sair deste grupo?'),
           style: TextStyle(color: context.appTextSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(t.tr('cancel', fallback: 'Cancelar'), style: TextStyle(color: context.appTextMuted)),
+            child: Text(t.tr('cancel', fallback: 'Cancelar'),
+                style: TextStyle(color: context.appTextMuted)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            child: Text(t.tr('leave', fallback: 'Sair'), style: TextStyle(color: Colors.black)),
+            child: Text(t.tr('leave', fallback: 'Sair'),
+                style: TextStyle(color: Colors.black)),
           ),
         ],
       ),
@@ -160,7 +171,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         if (mounted) {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.tr('left_group_success', fallback: 'Você saiu do grupo.'))),
+            SnackBar(
+                content: Text(t.tr('left_group_success',
+                    fallback: 'Você saiu do grupo.'))),
           );
         }
       }
@@ -220,12 +233,16 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
 
   Future<void> _loadGroupData() async {
     setState(() => _isLoadingMembers = true);
+    // The member grid is the landing tab. It must not wait for the ranking and
+    // chat requests, which can take seconds on their own: those tabs keep their
+    // own loading state.
     await Future.wait([
-      _loadMembersSilently(),
+      _loadMembersSilently().whenComplete(() {
+        if (mounted) setState(() => _isLoadingMembers = false);
+      }),
       _loadGroupRanksSilently(),
       _loadChatSilently(),
     ]);
-    if (mounted) setState(() => _isLoadingMembers = false);
   }
 
   bool _isLoadingRanks = false;
@@ -234,7 +251,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     setState(() => _isLoadingRanks = true);
     try {
       final repo = ref.read(groupRepositoryProvider);
-      final ranks = await repo.fetchGroupRanks(widget.group.id, period: _selectedGroupRankPeriod);
+      final ranks = await repo.fetchGroupRanks(widget.group.id,
+          period: _selectedGroupRankPeriod);
       if (mounted) {
         setState(() {
           _groupRanks = ranks;
@@ -298,7 +316,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     final newMsg = ChatMessageModel(
       id: DateTime.now().millisecondsSinceEpoch,
       senderId: user?.id ?? 1,
-      senderName: user?.name ?? t.tr('you', fallback: trMsg('common_you', fallback: 'Você')),
+      senderName: user?.name ??
+          t.tr('you', fallback: trMsg('common_you', fallback: 'Você')),
       studiconId: user?.studiconId ?? -1,
       message: text,
       sentAt: DateTime.now(),
@@ -335,7 +354,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
 
     final updatedMsg = msg.copyWith(reactions: existingReactions);
     setState(() {
-      _chatMessages = _chatMessages.map((m) => m.id == msg.id ? updatedMsg : m).toList();
+      _chatMessages =
+          _chatMessages.map((m) => m.id == msg.id ? updatedMsg : m).toList();
     });
 
     try {
@@ -387,13 +407,16 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: context.appCard,
-        title: Text(t.tr('attach_image_chat', fallback: 'Anexar Imagem ao Chat'), style: TextStyle(color: context.appTextPrimary)),
+        title: Text(
+            t.tr('attach_image_chat', fallback: 'Anexar Imagem ao Chat'),
+            style: TextStyle(color: context.appTextPrimary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              t.tr('attach_image_desc', fallback: 'Insira a URL da imagem ou captura de estudo:'),
+              t.tr('attach_image_desc',
+                  fallback: 'Insira a URL da imagem ou captura de estudo:'),
               style: TextStyle(color: context.appTextSecondary, fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -401,7 +424,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
               controller: controller,
               style: TextStyle(color: context.appTextPrimary),
               decoration: InputDecoration(
-                hintText: t.tr('image_url_hint', fallback: 'https://exemplo.com/estudo.jpg'),
+                hintText: t.tr('image_url_hint',
+                    fallback: 'https://exemplo.com/estudo.jpg'),
                 hintStyle: TextStyle(color: context.appTextMuted),
                 filled: true,
                 fillColor: context.appSurface,
@@ -412,12 +436,16 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(t.tr('cancel', fallback: 'Cancelar'), style: TextStyle(color: context.appTextMuted)),
+            child: Text(t.tr('cancel', fallback: 'Cancelar'),
+                style: TextStyle(color: context.appTextMuted)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
-            style: ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
-            child: Text(t.tr('send_photo', fallback: 'Enviar Foto'), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
+            style:
+                ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
+            child: Text(t.tr('send_photo', fallback: 'Enviar Foto'),
+                style:
+                    TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
           ),
         ],
       ),
@@ -428,7 +456,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
       final newMsg = ChatMessageModel(
         id: DateTime.now().millisecondsSinceEpoch,
         senderId: user?.id ?? 1,
-        senderName: user?.name ?? t.tr('you', fallback: trMsg('common_you', fallback: 'Você')),
+        senderName: user?.name ??
+            t.tr('you', fallback: trMsg('common_you', fallback: 'Você')),
         studiconId: user?.studiconId ?? -1,
         message: t.tr('photo', fallback: 'Foto'),
         imageUrl: url,
@@ -456,15 +485,37 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
 
   @override
   Widget build(BuildContext context) {
-    final studyingMembers = _members.where((m) => m.isStudying && !m.isPaused).toList();
+    // When your own session ends, pull the group data at once instead of
+    // waiting for the next 30-second poll, so the server row (and the ranking
+    // totals other screens read) catch up with the stop right away.
+    ref.listen<bool>(
+      timerNotifierProvider.select((state) => state.isRunning),
+      (previous, next) {
+        if (previous == true && next == false && mounted) {
+          _loadMembersSilently();
+          _loadGroupRanksSilently();
+        }
+      },
+    );
+
+    // The server row lags behind the local timer by up to one poll interval, so
+    // the current user's own row is resolved locally here too: otherwise their
+    // card sits in the "studying" section while the card itself says resting.
+    // Rebuild whenever the local timer changes so the grid split below and the
+    // member cards stay in step with it.
+    ref.watch(timerNotifierProvider);
+    final studyingMembers =
+        _members.where((m) => _rowIsStudying(m) && !_rowIsPaused(m)).toList();
     final todayTotalMs = _members.fold<int>(0, (sum, m) => sum + m.studyMs);
     final activeUser = ref.watch(authStateProvider).user;
     final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
     final isLeader = activeUser != null &&
         (widget.group.leaderUserId == activeUser.id ||
-            (widget.group.leaderName.isNotEmpty && widget.group.leaderName == activeUser.name));
-    final isMember = activeUser != null && activeUser.userGroups.any((g) => g.id == widget.group.id);
+            (widget.group.leaderName.isNotEmpty &&
+                widget.group.leaderName == activeUser.name));
+    final isMember = activeUser != null &&
+        activeUser.userGroups.any((g) => g.id == widget.group.id);
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -472,7 +523,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.group.name, style: AppTextStyles.titleLarge.copyWith(color: context.appTextPrimary)),
+            Text(widget.group.name,
+                style: AppTextStyles.titleLarge
+                    .copyWith(color: context.appTextPrimary)),
             Text(
               '${studyingMembers.length} ${t.tr("studying_now", fallback: "studying now")} • ${t.tr("today_total", fallback: "Total Hoje")}: ${_formatMs(todayTotalMs)} • ${t.tr("goal", fallback: "Goal")}: ${widget.group.dailyGoalHours}h/${t.tr("day", fallback: "day")}',
               style: TextStyle(fontSize: 12, color: context.appTextSecondary),
@@ -482,7 +535,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         actions: [
           if (isMember || isLeader)
             IconButton(
-              icon: Icon(Icons.face_retouching_natural_outlined, color: context.appPrimary),
+              icon: Icon(Icons.face_retouching_natural_outlined,
+                  color: context.appPrimary),
               tooltip: t.tr('group_avatar', fallback: 'Avatar do Grupo'),
               onPressed: () async {
                 final myMember = _members.firstWhere(
@@ -532,7 +586,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
           else
             TextButton.icon(
               icon: Icon(Icons.group_add, color: context.appPrimary),
-              label: Text(t.tr('join', fallback: 'Entrar'), style: TextStyle(color: context.appPrimary, fontWeight: FontWeight.bold)),
+              label: Text(t.tr('join', fallback: 'Entrar'),
+                  style: TextStyle(
+                      color: context.appPrimary, fontWeight: FontWeight.bold)),
               onPressed: _joinGroup,
             ),
           const SizedBox(width: 8),
@@ -568,14 +624,22 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                   itemBuilder: (context, index) {
                     final msg = _chatMessages[index];
                     final activeUser = ref.read(authStateProvider).user;
-                    final isMe = (activeUser != null && msg.senderId == activeUser.id) ||
-                        (activeUser != null && msg.senderName == activeUser.name) ||
-                        (msg.senderName == t.tr('you', fallback: trMsg('common_you', fallback: 'Você')));
+                    final isMe =
+                        (activeUser != null && msg.senderId == activeUser.id) ||
+                            (activeUser != null &&
+                                msg.senderName == activeUser.name) ||
+                            (msg.senderName ==
+                                t.tr('you',
+                                    fallback:
+                                        trMsg('common_you', fallback: 'Você')));
 
                     return Align(
-                      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                      alignment:
+                          isMe ? Alignment.centerRight : Alignment.centerLeft,
                       child: Column(
-                        crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                        crossAxisAlignment: isMe
+                            ? CrossAxisAlignment.end
+                            : CrossAxisAlignment.start,
                         children: [
                           GestureDetector(
                             onSecondaryTap: () => _showReactionPicker(msg),
@@ -585,7 +649,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                               padding: const EdgeInsets.all(12),
                               constraints: const BoxConstraints(maxWidth: 400),
                               decoration: BoxDecoration(
-                                color: isMe ? context.appPrimary : context.appSurface,
+                                color: isMe
+                                    ? context.appPrimary
+                                    : context.appSurface,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Column(
@@ -602,19 +668,23 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                                     ),
                                   if (msg.stickerUrl != null)
                                     Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 4),
                                       child: Image.network(
                                         msg.stickerUrl!,
                                         height: 100,
                                         width: 100,
                                         cacheWidth: 200,
                                         fit: BoxFit.contain,
-                                        errorBuilder: (_, __, ___) => const Icon(Icons.extension, color: Colors.white70),
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(Icons.extension,
+                                                color: Colors.white70),
                                       ),
                                     )
                                   else if (msg.imageUrl != null)
                                     Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 4),
                                       child: ClipRRect(
                                         borderRadius: BorderRadius.circular(8),
                                         child: Image.network(
@@ -622,14 +692,21 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                                           height: 180,
                                           cacheHeight: 360,
                                           fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white70),
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(Icons.broken_image,
+                                                  color: Colors.white70),
                                         ),
                                       ),
                                     )
                                   else
                                     Text(
                                       msg.message,
-                                      style: TextStyle(color: isMe ? Theme.of(context).colorScheme.onPrimary : context.appTextPrimary),
+                                      style: TextStyle(
+                                          color: isMe
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .onPrimary
+                                              : context.appTextPrimary),
                                     ),
                                 ],
                               ),
@@ -641,7 +718,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Text(
                               DateFormat('dd/MM/yyyy HH:mm').format(msg.sentAt),
-                              style: TextStyle(color: context.appTextMuted, fontSize: 10),
+                              style: TextStyle(
+                                  color: context.appTextMuted, fontSize: 10),
                             ),
                           ),
 
@@ -654,22 +732,31 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                                 children: msg.reactions.entries.map((entry) {
                                   final emoji = entry.key;
                                   final count = entry.value.length;
-                                  final hasMine = activeUser != null && entry.value.contains(activeUser.id);
+                                  final hasMine = activeUser != null &&
+                                      entry.value.contains(activeUser.id);
                                   return InkWell(
                                     onTap: () => _toggleReaction(msg, emoji),
                                     borderRadius: BorderRadius.circular(12),
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: hasMine ? context.appPrimary.withValues(alpha: 0.3) : context.appCard,
+                                        color: hasMine
+                                            ? context.appPrimary
+                                                .withValues(alpha: 0.3)
+                                            : context.appCard,
                                         borderRadius: BorderRadius.circular(12),
                                         border: Border.all(
-                                          color: hasMine ? context.appPrimary : context.appBorder,
+                                          color: hasMine
+                                              ? context.appPrimary
+                                              : context.appBorder,
                                         ),
                                       ),
                                       child: Text(
                                         '$emoji $count',
-                                        style: TextStyle(fontSize: 11, color: context.appTextPrimary),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: context.appTextPrimary),
                                       ),
                                     ),
                                   );
@@ -692,18 +779,22 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                 child: Row(
                   children: [
                     IconButton(
-                      icon: Icon(Icons.attach_file_rounded, color: context.appTextSecondary),
+                      icon: Icon(Icons.attach_file_rounded,
+                          color: context.appTextSecondary),
                       tooltip: t.tr('attach_image', fallback: 'Anexar Imagem'),
                       onPressed: _attachMedia,
                     ),
                     IconButton(
                       icon: Icon(
                         Icons.emoji_emotions_outlined,
-                        color: _showStickerPicker ? context.appPrimary : context.appTextSecondary,
+                        color: _showStickerPicker
+                            ? context.appPrimary
+                            : context.appTextSecondary,
                       ),
                       tooltip: t.tr('stickers', fallback: 'Figurinhas'),
                       onPressed: () {
-                        setState(() => _showStickerPicker = !_showStickerPicker);
+                        setState(
+                            () => _showStickerPicker = !_showStickerPicker);
                       },
                     ),
                     const SizedBox(width: 8),
@@ -712,7 +803,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                         controller: _chatInputController,
                         style: TextStyle(color: context.appTextPrimary),
                         decoration: InputDecoration(
-                          hintText: t.tr('type_message', fallback: 'Digite sua mensagem...'),
+                          hintText: t.tr('type_message',
+                              fallback: 'Digite sua mensagem...'),
                           hintStyle: TextStyle(color: context.appTextMuted),
                           filled: true,
                           fillColor: palette.card,
@@ -726,8 +818,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      icon: Icon(Icons.send_rounded,
-                          color: context.appPrimary),
+                      icon: Icon(Icons.send_rounded, color: context.appPrimary),
                       onPressed: _sendMessage,
                     ),
                   ],
@@ -745,12 +836,15 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
             } else {
               rawFallback = <GroupMemberModel>[];
             }
-            final displayList = _groupRanks.isNotEmpty ? _groupRanks : rawFallback;
-            final periodTotalMs = displayList.fold<int>(0, (sum, m) => sum + m.studyMs);
+            final displayList =
+                _groupRanks.isNotEmpty ? _groupRanks : rawFallback;
+            final periodTotalMs =
+                displayList.fold<int>(0, (sum, m) => sum + m.studyMs);
             return Column(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                   color: palette.surface,
                   child: Row(
                     children: [
@@ -759,7 +853,10 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                         selected: _selectedGroupRankPeriod == 'day',
                         selectedColor: palette.primary,
                         backgroundColor: palette.card,
-                        labelStyle: TextStyle(color: _selectedGroupRankPeriod == 'day' ? Theme.of(context).colorScheme.onPrimary : context.appTextMuted),
+                        labelStyle: TextStyle(
+                            color: _selectedGroupRankPeriod == 'day'
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : context.appTextMuted),
                         onSelected: (_) {
                           setState(() => _selectedGroupRankPeriod = 'day');
                           _loadGroupRanksSilently();
@@ -771,7 +868,10 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                         selected: _selectedGroupRankPeriod == 'week',
                         selectedColor: palette.primary,
                         backgroundColor: palette.card,
-                        labelStyle: TextStyle(color: _selectedGroupRankPeriod == 'week' ? Theme.of(context).colorScheme.onPrimary : context.appTextMuted),
+                        labelStyle: TextStyle(
+                            color: _selectedGroupRankPeriod == 'week'
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : context.appTextMuted),
                         onSelected: (_) {
                           setState(() => _selectedGroupRankPeriod = 'week');
                           _loadGroupRanksSilently();
@@ -783,7 +883,10 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                         selected: _selectedGroupRankPeriod == 'month',
                         selectedColor: palette.primary,
                         backgroundColor: palette.card,
-                        labelStyle: TextStyle(color: _selectedGroupRankPeriod == 'month' ? Theme.of(context).colorScheme.onPrimary : context.appTextMuted),
+                        labelStyle: TextStyle(
+                            color: _selectedGroupRankPeriod == 'month'
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : context.appTextMuted),
                         onSelected: (_) {
                           setState(() => _selectedGroupRankPeriod = 'month');
                           _loadGroupRanksSilently();
@@ -794,9 +897,12 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                         _selectedGroupRankPeriod == 'day'
                             ? t.tr('today_total', fallback: 'Total Hoje')
                             : _selectedGroupRankPeriod == 'week'
-                                ? t.tr('weekly_total', fallback: 'Total Semanal')
-                                : t.tr('monthly_total', fallback: 'Total Mensal'),
-                        style: TextStyle(color: context.appTextMuted, fontSize: 12),
+                                ? t.tr('weekly_total',
+                                    fallback: 'Total Semanal')
+                                : t.tr('monthly_total',
+                                    fallback: 'Total Mensal'),
+                        style: TextStyle(
+                            color: context.appTextMuted, fontSize: 12),
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -812,11 +918,15 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                 ),
                 Expanded(
                   child: _isLoadingRanks
-                      ? Center(child: CircularProgressIndicator(color: context.appPrimary))
+                      ? Center(
+                          child: CircularProgressIndicator(
+                              color: context.appPrimary))
                       : displayList.isEmpty
                           ? Center(
                               child: Text(
-                                t.tr('no_records', fallback: 'Nenhum registro encontrado para este período.'),
+                                t.tr('no_records',
+                                    fallback:
+                                        'Nenhum registro encontrado para este período.'),
                                 style: TextStyle(color: context.appTextMuted),
                               ),
                             )
@@ -825,69 +935,77 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                               itemCount: displayList.length,
                               itemBuilder: (context, index) {
                                 final member = displayList[index];
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: Material(
-                          color: palette.card,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(color: palette.border),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                          leading: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 28,
-                                height: 28,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: index == 0
-                                      ? const Color(0xFFFFD700)
-                                      : index == 1
-                                          ? const Color(0xFFC0C0C0)
-                                          : index == 2
-                                              ? const Color(0xFFCD7F32)
-                                              : context.appSurface,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  '${index + 1}',
-                                  style: TextStyle(
-                                    color: index < 3 ? Colors.black : palette.textPrimary,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  child: Material(
+                                    color: palette.card,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      side: BorderSide(color: palette.border),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: ListTile(
+                                      leading: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 28,
+                                            height: 28,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: index == 0
+                                                  ? const Color(0xFFFFD700)
+                                                  : index == 1
+                                                      ? const Color(0xFFC0C0C0)
+                                                      : index == 2
+                                                          ? const Color(
+                                                              0xFFCD7F32)
+                                                          : context.appSurface,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Text(
+                                              '${index + 1}',
+                                              style: TextStyle(
+                                                color: index < 3
+                                                    ? Colors.black
+                                                    : palette.textPrimary,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          CircleAvatar(
+                                            radius: 20,
+                                            backgroundColor: palette.surface,
+                                            backgroundImage: ResizeImage(
+                                                NetworkImage(member.avatarUrl),
+                                                width: 128,
+                                                height: 128),
+                                          ),
+                                        ],
+                                      ),
+                                      title: Text(
+                                        member.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            color: palette.textPrimary,
+                                            fontWeight: FontWeight.w600),
+                                      ),
+                                      trailing: Text(
+                                        _formatMs(member.studyMs),
+                                        style: TextStyle(
+                                          color: palette.primary,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              CircleAvatar(
-                                radius: 20,
-                                backgroundColor: palette.surface,
-                                backgroundImage: ResizeImage(NetworkImage(member.avatarUrl), width: 128, height: 128),
-                              ),
-                            ],
-                          ),
-                          title: Text(
-                            member.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: palette.textPrimary, fontWeight: FontWeight.w600),
-                          ),
-                          trailing: Text(
-                            _formatMs(member.studyMs),
-                            style: TextStyle(
-                              color: palette.primary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                                );
+                              },
                             ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                  ),
                 ),
               ],
             );
@@ -897,20 +1015,41 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     );
   }
 
-  Widget _buildMembersGridTab(AppTranslation t) {
-    final studyingMembers = _members.where((m) => m.isStudying && !m.isPaused).toList()
-      ..sort((a, b) {
-        final cmp = b.studyMs.compareTo(a.studyMs);
-        if (cmp != 0) return cmp;
-        return a.name.compareTo(b.name);
-      });
+  /// The server row lags behind the local timer by up to one poll interval, so
+  /// the current user's own row is always resolved locally. Without this their
+  /// card can sit in the "studying" section while the card itself says resting.
+  bool _rowIsStudying(GroupMemberModel member) {
+    final me = ref.read(authStateProvider).user?.id;
+    if (me != null && member.userId == me) {
+      return ref.read(timerNotifierProvider).isRunning;
+    }
+    return member.isStudying;
+  }
 
-    final restingMembers = _members.where((m) => !m.isStudying || m.isPaused).toList()
-      ..sort((a, b) {
-        final cmp = b.studyMs.compareTo(a.studyMs);
-        if (cmp != 0) return cmp;
-        return a.name.compareTo(b.name);
-      });
+  bool _rowIsPaused(GroupMemberModel member) {
+    final me = ref.read(authStateProvider).user?.id;
+    if (me != null && member.userId == me) {
+      return ref.read(timerNotifierProvider).isPaused;
+    }
+    return member.isPaused;
+  }
+
+  Widget _buildMembersGridTab(AppTranslation t) {
+    final studyingMembers =
+        _members.where((m) => _rowIsStudying(m) && !_rowIsPaused(m)).toList()
+          ..sort((a, b) {
+            final cmp = b.studyMs.compareTo(a.studyMs);
+            if (cmp != 0) return cmp;
+            return a.name.compareTo(b.name);
+          });
+
+    final restingMembers =
+        _members.where((m) => !_rowIsStudying(m) || _rowIsPaused(m)).toList()
+          ..sort((a, b) {
+            final cmp = b.studyMs.compareTo(a.studyMs);
+            if (cmp != 0) return cmp;
+            return a.name.compareTo(b.name);
+          });
 
     if (_members.isEmpty) {
       return Center(
@@ -1014,11 +1153,25 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
   }
 
   Widget _buildMemberCard(GroupMemberModel member, AppTranslation t) {
-    final isActivelyStudying = member.isStudying && !member.isPaused;
+    // The member list is polled every 30 seconds, so right after stopping the
+    // timer the server row can still read "studying" and keep counting. On your
+    // own card the local timer is the authority, which flips the status and
+    // stops the counter immediately.
+    final currentUserId = ref.watch(authStateProvider).user?.id;
+    final timerState = ref.watch(timerNotifierProvider);
+    final isMe = currentUserId != null && member.userId == currentUserId;
+
+    final isStudying = isMe ? timerState.isRunning : member.isStudying;
+    final isPaused = isMe ? timerState.isPaused : member.isPaused;
+    final sessionStartedAt =
+        isMe ? timerState.sessionStartAt : member.sessionStartedAt;
+
+    final isActivelyStudying = isStudying && !isPaused;
     final StudiconPose pose;
     if (isActivelyStudying) {
-      pose = member.studyMs > 7200000 ? StudiconPose.ignite1 : StudiconPose.sweat1;
-    } else if (member.isPaused) {
+      pose =
+          member.studyMs > 7200000 ? StudiconPose.ignite1 : StudiconPose.sweat1;
+    } else if (isPaused) {
       pose = StudiconPose.smoke1;
     } else {
       pose = StudiconPose.normal1;
@@ -1027,114 +1180,122 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     return InkWell(
       key: ValueKey('group-member-${member.userId}'),
       borderRadius: BorderRadius.circular(12),
-      onTap: () => MemberSheet.show(context, groupId: widget.group.id, member: member),
+      onTap: () =>
+          MemberSheet.show(context, groupId: widget.group.id, member: member),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: context.palette.card,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-          color: isActivelyStudying
-              ? context.palette.primary.withValues(alpha: 0.6)
-              : context.palette.border,
-          width: isActivelyStudying ? 2 : 1,
+        decoration: BoxDecoration(
+          color: context.palette.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isActivelyStudying
+                ? context.palette.primary.withValues(alpha: 0.6)
+                : context.palette.border,
+            width: isActivelyStudying ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Stack(
+              children: [
+                member.hasCustomAvatar
+                    ? CircleAvatar(
+                        radius: 28,
+                        backgroundColor: context.appSurface,
+                        backgroundImage: ResizeImage(
+                            NetworkImage(member.avatarUrl),
+                            width: 128,
+                            height: 128),
+                      )
+                    : StudiconAvatar(
+                        studiconId: member.studiconId,
+                        pose: pose,
+                        size: 56,
+                      ),
+                if (isActivelyStudying)
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: AppColors.success,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: context.appCard, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              member.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: context.appTextPrimary,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 4),
+            if (isActivelyStudying)
+              // Ticks locally from the session start once per second, without any
+              // request, so the row no longer freezes between the 30-second polls.
+              // The accumulated total is the base, so a new session continues the
+              // day's study time instead of restarting at zero. Falls back to the
+              // static label when the API sent no usable start.
+              MemberLiveTimer(
+                isStudying: isStudying,
+                isPaused: isPaused,
+                sessionStartedAt: sessionStartedAt,
+                baseMs: member.studyMs,
+                activePrefix: t.tr("studying", fallback: "Estudando"),
+                staticLabel:
+                    '${t.tr("studying", fallback: "Estudando")} (${_formatMs(member.studyMs)})',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: context.appPrimary,
+                ),
+              )
+            else
+              Text(
+                isPaused
+                    ? '${t.tr("paused", fallback: "Pausado")} (${_formatMs(member.studyMs)})'
+                    : '${t.tr("resting", fallback: "Resting")} (${_formatMs(member.studyMs)})',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isPaused ? AppColors.warning : context.appTextMuted,
+                ),
+              ),
+            if (!isActivelyStudying) ...[
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: () => _shakeUser(member),
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: context.appPrimary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '🔔 ${t.tr("shake", fallback: "Shake")}',
+                    style: TextStyle(
+                      color: context.appPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Stack(
-            children: [
-              member.hasCustomAvatar
-                  ? CircleAvatar(
-                      radius: 28,
-                      backgroundColor: context.appSurface,
-                      backgroundImage: ResizeImage(NetworkImage(member.avatarUrl), width: 128, height: 128),
-                    )
-                  : StudiconAvatar(
-                      studiconId: member.studiconId,
-                      pose: pose,
-                      size: 56,
-                    ),
-              if (isActivelyStudying)
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: AppColors.success,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: context.appCard, width: 2),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            member.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: context.appTextPrimary,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 4),
-          if (isActivelyStudying)
-            // Ticks locally from `dl.st` once per second, without any request,
-            // so the row no longer freezes between the 30-second polls. Falls
-            // back to the static label when the API sent no usable start.
-            MemberLiveTimer(
-              isStudying: member.isStudying,
-              isPaused: member.isPaused,
-              sessionStartedAt: member.sessionStartedAt,
-              activePrefix: t.tr("studying", fallback: "Estudando"),
-              staticLabel:
-                  '${t.tr("studying", fallback: "Estudando")} (${_formatMs(member.studyMs)})',
-              style: TextStyle(
-                fontSize: 12,
-                color: context.appPrimary,
-              ),
-            )
-          else
-            Text(
-              member.isPaused
-                  ? '${t.tr("paused", fallback: "Pausado")} (${_formatMs(member.studyMs)})'
-                  : '${t.tr("resting", fallback: "Resting")} (${_formatMs(member.studyMs)})',
-              style: TextStyle(
-                fontSize: 12,
-                color: member.isPaused ? AppColors.warning : context.appTextMuted,
-              ),
-            ),
-          if (!isActivelyStudying) ...[
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: () => _shakeUser(member),
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: context.appPrimary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '🔔 ${t.tr("shake", fallback: "Shake")}',
-                  style: TextStyle(
-                    color: context.appPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    ),
     );
   }
 }

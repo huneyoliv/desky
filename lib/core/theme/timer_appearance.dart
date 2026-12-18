@@ -37,7 +37,9 @@ Future<bool> isValidTimerBackgroundVideoFile(
   final extension = path.split('.').last.toLowerCase();
   if (!{'mp4', 'webm'}.contains(extension)) return false;
   try {
-    if (await FileSystemEntity.type(path) != FileSystemEntityType.file) return false;
+    if (await FileSystemEntity.type(path) != FileSystemEntityType.file) {
+      return false;
+    }
     final size = await File(path).length();
     return size > 0 && size <= maxBytes;
   } catch (_) {

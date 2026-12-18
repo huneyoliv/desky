@@ -1,0 +1,182 @@
+# Canonical Theme Studio localization keys.
+#
+# Each entry is (key, pt, en). The pt value MUST equal the in-code fallback
+# literal so behavior is identical whether or not the locale file is loaded.
+# Generated/verified against the strings referenced by
+# lib/features/settings/widgets/theme_studio*.dart + studio_*.dart.
+
+KEYS = [
+    # Shell / undo history
+    ("undo", "Desfazer", "Undo"),
+    ("redo", "Refazer", "Redo"),
+    # Metadata chips
+    ("studio_tab_colors", "Cores", "Colors"),
+    ("studio_tab_colors_tooltip", "Editar a paleta do tema", "Edit the theme palette"),
+    ("studio_tab_typography", "Tipografia", "Typography"),
+    ("studio_tab_typography_tooltip", "Editar todos os papéis de tipografia", "Edit every typography role"),
+    ("studio_tab_resources", "Recursos", "Resources"),
+    ("studio_tab_resources_tooltip", "Ver e remover recursos importados", "View and remove imported resources"),
+    # Top bar
+    ("studio_export_dky", "Exportar .dky", "Export .dky"),
+    ("studio_exit_editor", "Sair do editor", "Leave the editor"),
+    ("studio_theme_name", "Nome do tema", "Theme name"),
+    ("studio_base_preset", "Base: {}", "Base: {}"),
+    ("studio_unsaved", "Não salvo", "Unsaved"),
+    ("studio_apply", "Aplicar", "Apply"),
+    ("studio_preview_screen", "Tela da prévia", "Preview screen"),
+    # Snackbars
+    ("studio_saved", "Tema salvo: {}", "Theme saved: {}"),
+    ("studio_saved_revision", "Revisão salva; alterações recentes continuam pendentes.", "Revision saved; recent changes remain pending."),
+    ("studio_save_error", "Erro ao salvar: {}", "Failed to save: {}"),
+    ("studio_applied", "Tema aplicado.", "Theme applied."),
+    ("studio_applied_revision", "Revisão aplicada; alterações recentes continuam pendentes.", "Revision applied; recent changes remain pending."),
+    ("studio_apply_stale", "O rascunho mudou; a revisão anterior não foi aplicada.", "The draft changed; the previous revision was not applied."),
+    ("studio_apply_error", "Erro ao aplicar: {}", "Failed to apply: {}"),
+    ("studio_export_title", "Exportar tema", "Export theme"),
+    ("studio_exported", "Pacote .dky exportado", ".dky package exported"),
+    ("studio_export_error", "Erro ao exportar: {}", "Failed to export: {}"),
+    # Contextual panel titles
+    ("studio_panel_sidebar", "Barra lateral", "Sidebar"),
+    ("studio_panel_top_bar", "Barra superior", "Top bar"),
+    ("studio_panel_timer_typography", "Cronômetro (tipografia)", "Timer (typography)"),
+    ("studio_panel_start_button", "Botão INICIAR", "START button"),
+    ("studio_panel_wallpaper", "Fundo e wallpaper", "Background & wallpaper"),
+    ("studio_panel_colors", "Cores do tema", "Theme colors"),
+    ("studio_panel_typography", "Tipografia", "Typography"),
+    ("studio_panel_dialogs", "Diálogos", "Dialogs"),
+    ("studio_panel_fields", "Campos de texto", "Text fields"),
+    ("studio_panel_cards_buttons", "Cartões e botões", "Cards and buttons"),
+    ("studio_panel_secondary_buttons", "Botões secundários", "Secondary buttons"),
+    ("studio_panel_title", "Título da barra", "Bar title"),
+    ("studio_panel_resources", "Recursos importados", "Imported resources"),
+    ("studio_panel_components", "Componentes do tema", "Theme components"),
+    # Resources panel
+    ("studio_resources_empty", "Clique em um componente da prévia para editar suas propriedades, ou importe imagens/vídeos no painel de Fundo e fontes no painel do Cronômetro.", "Click a component in the preview to edit its properties, or import images/videos in the Background panel and fonts in the Timer panel."),
+    ("studio_remove_resource", "Remover recurso", "Remove resource"),
+    ("studio_in_use", "em uso", "in use"),
+    ("studio_unused", "não utilizado", "unused"),
+    # Empty-selection panel
+    ("studio_no_selection_hint", "Selecione um componente na prévia para editar superfícies, ou use os atalhos abaixo.", "Select a component in the preview to edit surfaces, or use the shortcuts below."),
+    ("studio_shortcut_colors_sub", "Paleta completa, 18 cores", "Full palette, 18 colors"),
+    ("studio_shortcut_typography_sub", "Os 8 papéis de texto", "The 8 text roles"),
+    ("studio_shortcut_wallpaper_sub", "Cor, imagem ou vídeo", "Color, image or video"),
+    ("studio_shortcut_resources_sub", "Fontes, imagens e vídeos em uso", "Fonts, images and videos in use"),
+    # Previewable screens
+    ("studio_screen_timer", "Cronômetro", "Timer"),
+    ("studio_screen_groups", "Grupos", "Groups"),
+    ("studio_screen_todo", "Tarefas", "Tasks"),
+    ("studio_screen_planner", "Planejador", "Planner"),
+    ("studio_screen_ranks", "Ranking", "Ranking"),
+    ("studio_screen_store", "Loja", "Store"),
+    ("studio_screen_flashcards", "Flashcards", "Flashcards"),
+    ("studio_screen_smartbook", "Smartbook", "Smartbook"),
+    ("studio_screen_challenges", "Desafios", "Challenges"),
+    ("studio_screen_notifications", "Notificações", "Notifications"),
+    ("studio_screen_profile", "Perfil", "Profile"),
+    ("studio_screen_login", "Login", "Login"),
+    # Palette groups
+    ("studio_group_surfaces", "Superfícies", "Surfaces"),
+    ("studio_group_borders", "Bordas", "Borders"),
+    ("studio_group_brand", "Marca", "Brand"),
+    ("studio_group_text", "Texto", "Text"),
+    ("studio_group_heatmap", "Mapa de calor", "Heatmap"),
+    # Palette tokens (18)
+    ("studio_token_background", "Fundo", "Background"),
+    ("studio_token_surface", "Superfície", "Surface"),
+    ("studio_token_surface_light", "Superfície clara", "Light surface"),
+    ("studio_token_card", "Cartões", "Cards"),
+    ("studio_token_border", "Borda", "Border"),
+    ("studio_token_outline", "Contorno", "Outline"),
+    ("studio_token_primary", "Primária", "Primary"),
+    ("studio_token_primary_dark", "Primária escura", "Dark primary"),
+    ("studio_token_primary_light", "Primária clara", "Light primary"),
+    ("studio_token_accent", "Destaque", "Accent"),
+    ("studio_token_accent_dark", "Destaque escuro", "Dark accent"),
+    ("studio_token_text_primary", "Texto principal", "Primary text"),
+    ("studio_token_text_secondary", "Texto secundário", "Secondary text"),
+    ("studio_token_text_muted", "Texto apagado", "Muted text"),
+    ("studio_token_heatmap_l1", "Calor 1 (menor)", "Heat 1 (lowest)"),
+    ("studio_token_heatmap_l2", "Calor 2", "Heat 2"),
+    ("studio_token_heatmap_l3", "Calor 3", "Heat 3"),
+    ("studio_token_heatmap_l4", "Calor 4 (maior)", "Heat 4 (highest)"),
+    ("studio_reset_palette", "Restaurar paleta de {}", "Restore {} palette"),
+    # Typography roles
+    ("studio_role_app", "Aplicativo", "Application"),
+    ("studio_role_title", "Títulos", "Titles"),
+    ("studio_role_body", "Texto corrido", "Body text"),
+    ("studio_role_button", "Botões", "Buttons"),
+    ("studio_role_navigation", "Navegação", "Navigation"),
+    ("studio_role_field", "Campos", "Fields"),
+    ("studio_role_number", "Números", "Numbers"),
+    ("studio_role_timer", "Cronômetro", "Timer"),
+    # Typography controls
+    ("studio_role_label", "Papel da tipografia", "Typography role"),
+    ("studio_import_font", "Importar fonte (TTF/OTF)", "Import font (TTF/OTF)"),
+    ("studio_remove_font", "Remover fonte", "Remove font"),
+    ("studio_text_color", "Cor do texto", "Text color"),
+    ("studio_font_size", "Tamanho", "Size"),
+    ("studio_font_weight", "Peso da fonte", "Font weight"),
+    ("studio_letter_spacing", "Espaçamento entre letras", "Letter spacing"),
+    ("studio_line_height", "Altura da linha", "Line height"),
+    ("studio_opacity", "Opacidade", "Opacity"),
+    ("studio_remove_role_style", "Remover estilo deste papel", "Remove this role's style"),
+    ("studio_text_outline", "Contorno do texto", "Text outline"),
+    ("studio_outline_color", "Cor do contorno", "Outline color"),
+    ("studio_outline_width", "Espessura do contorno", "Outline width"),
+    ("studio_text_shadow", "Sombra do texto", "Text shadow"),
+    ("studio_shadow_color", "Cor da sombra", "Shadow color"),
+    ("studio_shadow_blur", "Desfoque da sombra", "Shadow blur"),
+    ("studio_shadow_opacity", "Opacidade da sombra", "Shadow opacity"),
+    ("studio_text_glow", "Brilho do texto", "Text glow"),
+    ("studio_glow_color", "Cor do brilho", "Glow color"),
+    ("studio_glow_radius", "Raio do brilho", "Glow radius"),
+    # Wallpaper editor
+    ("studio_scope_screen_only", "Aplicar apenas nesta tela", "Apply to this screen only"),
+    ("studio_scope_override", "Esta tela tem fundo próprio; o fundo global fica intacto", "This screen has its own background; the global one stays intact"),
+    ("studio_scope_global", "Editando o fundo global de todas as telas", "Editing the global background for all screens"),
+    ("studio_scope_surface_override", "Esta tela tem estilo próprio; o estilo global fica intacto", "This screen has its own style; the global one stays intact"),
+    ("studio_scope_surface_global", "Editando o estilo global de todas as telas", "Editing the global style for all screens"),
+    ("studio_scope_typography_override", "Esta tela tem tipografia própria; a global fica intacta", "This screen has its own typography; the global one stays intact"),
+    ("studio_scope_typography_global", "Editando a tipografia global de todas as telas", "Editing the global typography for all screens"),
+    ("studio_wallpaper_color", "Cor do fundo", "Background color"),
+    ("studio_import_image", "Importar imagem", "Import image"),
+    ("studio_import_video", "Importar vídeo", "Import video"),
+    ("studio_video_note", "Nota: vídeos rodam em loop e sem áudio no app real; na prévia do Studio o vídeo aparece como espaço reservado.", "Note: videos loop without audio in the real app; in the Studio preview the video shows as a placeholder."),
+    ("studio_scale", "Escala", "Scale"),
+    ("studio_offset_x", "Posição horizontal", "Horizontal position"),
+    ("studio_offset_y", "Posição vertical", "Vertical position"),
+    ("studio_brightness", "Brilho", "Brightness"),
+    ("studio_contrast", "Contraste", "Contrast"),
+    ("studio_saturation", "Saturação", "Saturation"),
+    ("studio_wallpaper_blur", "Desfoque do fundo", "Background blur"),
+    ("studio_dim", "Escurecimento", "Dimming"),
+    ("studio_overlay_color", "Sobreposição de cor", "Color overlay"),
+    ("studio_wallpaper_type", "Tipo de fundo", "Background type"),
+    ("studio_wallpaper_kind_color", "Cor sólida", "Solid color"),
+    ("studio_wallpaper_kind_image", "Imagem", "Image"),
+    ("studio_wallpaper_kind_video", "Vídeo animado", "Animated video"),
+    ("studio_wallpaper_fit", "Enquadramento", "Framing"),
+    ("studio_fit_cover", "Preencher", "Cover"),
+    ("studio_fit_contain", "Conter", "Contain"),
+    ("studio_fit_fill", "Esticar", "Stretch"),
+    ("studio_fit_none", "Original", "Original"),
+    # Preview
+    ("studio_video_placeholder", "Prévia de vídeo no aplicativo", "Video preview in the app"),
+    ("studio_chip_background", "Fundo", "Background"),
+]
+
+PT = {key: pt for key, pt, _ in KEYS}
+EN = {key: en for key, _, en in KEYS}
+
+# Locales with hand-written Studio translations. Every locale NOT listed here
+# (and not pt/en) is seeded with the English value; see apply_studio_keys.py.
+TRANSLATED_LOCALES = {
+    "es", "fr", "de", "it", "ru", "ja", "ko",
+    "zh-CN", "zh-Hans", "zh-Hant", "zh-HK", "zh-TW",
+    "da", "nb", "sv", "nl", "pl", "tr", "id", "vi",
+    "et", "fi", "hi", "lt", "lv", "th",
+}
+
+# Traditional Chinese is shared by zh-Hant, zh-HK and zh-TW; simplified by
+# zh-CN and zh-Hans.
+ZH_ALIAS = {"zh-Hans": "zh-CN", "zh-HK": "zh-Hant", "zh-TW": "zh-Hant"}

@@ -12,44 +12,51 @@ class GroupRepository {
   GroupRepository({ApiClient? apiClient})
       : _apiClient = apiClient ?? ApiClient();
 
+  /// Member list out of either response shape the group endpoints return.
+  List<GroupMemberModel> _membersFrom(Object? data) {
+    final Object? list;
+    if (data is Map) {
+      list = data['ms'] ?? data['members'];
+    } else if (data is List) {
+      list = data;
+    } else {
+      list = null;
+    }
+    if (list is! List) return const <GroupMemberModel>[];
+    return list
+        .whereType<Map>()
+        .map((m) => GroupMemberModel.fromJson(Map<String, dynamic>.from(m)))
+        .toList();
+  }
+
+  /// Runs one request and returns the parsed members, or an empty list when the
+  /// request fails, so several candidates can be raced together.
+  Future<List<GroupMemberModel>> _loadMembersFrom(String path) async {
+    try {
+      final response = await _apiClient.get(path);
+      return _membersFrom(response.data);
+    } catch (_) {
+      return const <GroupMemberModel>[];
+    }
+  }
+
   Future<List<GroupMemberModel>> fetchMembers(
     int groupId, {
     int countryId = ApiConstants.defaultCountryId,
     int version = ApiConstants.defaultVersion,
   }) async {
-    try {
-      final response = await _apiClient.get(
-        '${ApiConstants.groupMembers}?groupID=$groupId&countryID=$countryId&isLooking=false&version=$version',
-      );
-
-      final data = response.data;
-      if (data is Map) {
-        final list = data['ms'] ?? data['members'];
-        if (list is List) {
-          return list
-              .whereType<Map>()
-              .map((m) => GroupMemberModel.fromJson(Map<String, dynamic>.from(m)))
-              .toList();
-        }
-      }
-    } catch (_) {}
-
-    try {
-      final response = await _apiClient.get(
-        '${ApiConstants.groupMembers}?groupID=$groupId',
-      );
-      final data = response.data;
-      if (data is Map) {
-        final list = data['ms'] ?? data['members'];
-        if (list is List) {
-          return list
-              .whereType<Map>()
-              .map((m) => GroupMemberModel.fromJson(Map<String, dynamic>.from(m)))
-              .toList();
-        }
-      }
-    } catch (_) {}
-
+    // Both request shapes are valid. Racing them means a slow or empty first
+    // one no longer costs a second sequential wait before the grid can render.
+    final results = await Future.wait([
+      _loadMembersFrom(
+        '${ApiConstants.groupMembers}?groupID=$groupId&countryID=$countryId'
+        '&isLooking=false&version=$version',
+      ),
+      _loadMembersFrom('${ApiConstants.groupMembers}?groupID=$groupId'),
+    ]);
+    for (final members in results) {
+      if (members.isNotEmpty) return members;
+    }
     return [];
   }
 
@@ -60,73 +67,35 @@ class GroupRepository {
     int categoryId = 0,
     DateTime? referenceDate,
   }) async {
-    try {
-      final now = referenceDate ?? DateTime.now();
-      final DateTime refDate;
-      if (period == 'month') {
-        refDate = DateTime(now.year, now.month, 1);
-      } else if (period == 'week') {
-        final monday = now.subtract(Duration(days: now.weekday - 1));
-        refDate = DateTime(monday.year, monday.month, monday.day);
-      } else {
-        refDate = StudyDateHelper.getStudyDate(now);
-      }
-      final dateStr = '${refDate.year}-${refDate.month}-${refDate.day}';
+    final now = referenceDate ?? DateTime.now();
+    final DateTime refDate;
+    if (period == 'month') {
+      refDate = DateTime(now.year, now.month, 1);
+    } else if (period == 'week') {
+      final monday = now.subtract(Duration(days: now.weekday - 1));
+      refDate = DateTime(monday.year, monday.month, monday.day);
+    } else {
+      refDate = StudyDateHelper.getStudyDate(now);
+    }
+    final dateStr = '${refDate.year}-${refDate.month}-${refDate.day}';
+    final query = 'type=$period&countryID=$countryId&categoryID=$categoryId'
+        '&groupID=$groupId&isCam=false&date=$dateStr&page=1';
 
-      dynamic data;
-      // 1. Try authenticated API first
-      try {
-        final response = await _apiClient.get(
-          '/logs/group/member/ranks?type=$period&countryID=$countryId&categoryID=$categoryId&groupID=$groupId&isCam=false&date=$dateStr&page=1',
-        );
-        final respData = response.data;
-        if (respData is Map && respData['s'] != false) {
-          final list = respData['ms'] ?? respData['ranks'] ?? respData['list'] ?? respData['members'];
-          if (list is List && list.isNotEmpty) {
-            data = respData;
-          }
-        } else if (respData is List && respData.isNotEmpty) {
-          data = respData;
-        }
-      } catch (_) {}
-
-      // 2. Fallback to CDN if main API returned nothing
-      if (data == null) {
-        try {
-          final response = await _apiClient.get(
-            '${ApiConstants.metadataCdnUrl}/logs/group/member/ranks?type=$period&countryID=$countryId&categoryID=$categoryId&groupID=$groupId&isCam=false&date=$dateStr&page=1',
-          );
-          final respData = response.data;
-          if (respData is Map && respData['s'] != false) {
-            final list = respData['ms'] ?? respData['ranks'] ?? respData['list'] ?? respData['members'];
-            if (list is List && list.isNotEmpty) {
-              data = respData;
-            }
-          } else if (respData is List && respData.isNotEmpty) {
-            data = respData;
-          }
-        } catch (_) {}
-      }
-
-      if (data is Map) {
-        final list = data['ms'] ?? data['ranks'] ?? data['list'] ?? data['members'];
-        if (list is List) {
-          final members = list
-              .whereType<Map>()
-              .map((m) => GroupMemberModel.fromJson(Map<String, dynamic>.from(m)))
-              .toList();
-          members.sort((a, b) => b.studyMs.compareTo(a.studyMs));
-          return members;
-        }
-      } else if (data is List) {
-        final members = data
-            .whereType<Map>()
-            .map((m) => GroupMemberModel.fromJson(Map<String, dynamic>.from(m)))
-            .toList();
+    // Both hosts answer this route. Racing them keeps the worst case at one
+    // wait instead of two sequential timeouts — which is what left the group
+    // ranking tab on a spinner for ~10-15 seconds.
+    final results = await Future.wait([
+      _loadMembersFrom('/logs/group/member/ranks?$query'),
+      _loadMembersFrom(
+        '${ApiConstants.metadataCdnUrl}/logs/group/member/ranks?$query',
+      ),
+    ]);
+    for (final members in results) {
+      if (members.isNotEmpty) {
         members.sort((a, b) => b.studyMs.compareTo(a.studyMs));
         return members;
       }
-    } catch (_) {}
+    }
     return [];
   }
 
@@ -135,7 +104,8 @@ class GroupRepository {
     int countryId = ApiConstants.defaultCountryId,
     int categoryId = 0,
   }) =>
-      fetchGroupRanks(groupId, period: 'week', countryId: countryId, categoryId: categoryId);
+      fetchGroupRanks(groupId,
+          period: 'week', countryId: countryId, categoryId: categoryId);
 
   Future<bool> shakeMember({
     required int groupId,
@@ -181,7 +151,8 @@ class GroupRepository {
         if (list is List) {
           return list
               .whereType<Map>()
-              .map((m) => ChatMessageModel.fromJson(Map<String, dynamic>.from(m)))
+              .map((m) =>
+                  ChatMessageModel.fromJson(Map<String, dynamic>.from(m)))
               .toList();
         }
       }
@@ -200,7 +171,8 @@ class GroupRepository {
   }) async {
     final payload = <String, dynamic>{
       'group_id': groupId,
-      'message': message.isNotEmpty ? message : (imageUrl != null ? 'Photo' : ''),
+      'message':
+          message.isNotEmpty ? message : (imageUrl != null ? 'Photo' : ''),
     };
     // shortcut: only the text payload is confirmed against the live API; the
     // sticker and image keys still need verification before they are trusted.
@@ -220,7 +192,10 @@ class GroupRepository {
 
     final data = response.data;
     if (data is! Map || (data['s'] != true && data['idx'] == null)) {
-      throw Exception(data is Map ? data['m'] : trMsg('group_send_message_failed', fallback: 'Falha ao enviar mensagem'));
+      throw Exception(data is Map
+          ? data['m']
+          : trMsg('group_send_message_failed',
+              fallback: 'Falha ao enviar mensagem'));
     }
 
     return ChatMessageModel.fromJson(Map<String, dynamic>.from(data));
@@ -286,13 +261,16 @@ class GroupRepository {
     return [];
   }
 
-  Future<List<GroupModel>> searchGroups(String query, {int categoryId = 0, int countryId = 23}) async {
-    return fetchExploreGroups(query: query, categoryId: categoryId, countryId: countryId);
+  Future<List<GroupModel>> searchGroups(String query,
+      {int categoryId = 0, int countryId = 23}) async {
+    return fetchExploreGroups(
+        query: query, categoryId: categoryId, countryId: countryId);
   }
 
   Future<Map<String, dynamic>?> fetchGroupSearchInfo(int groupId) async {
     try {
-      final response = await _apiClient.get('/group/search-info/v2?groupID=$groupId');
+      final response =
+          await _apiClient.get('/group/search-info/v2?groupID=$groupId');
       if (response.data is Map) {
         return Map<String, dynamic>.from(response.data as Map);
       }
@@ -300,7 +278,8 @@ class GroupRepository {
     return null;
   }
 
-  Future<bool> updateGroupNotice({required int groupId, required String notice}) async {
+  Future<bool> updateGroupNotice(
+      {required int groupId, required String notice}) async {
     try {
       final response = await _apiClient.post(
         '/group/notice',

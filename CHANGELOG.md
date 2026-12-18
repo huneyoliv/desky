@@ -75,8 +75,111 @@ Before creating and pushing any release tag, the version string and build number
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-12-18
+
+### Fixed
+
+- The OBS overlay mode no longer looks like a broken minimize button. With the
+  mode on, the native runner turns every minimize request (title bar button,
+  taskbar click, Win+Down, system menu) into "send the window to the back of the
+  z-order" so an OBS capture keeps running — which reads as "Desky cannot be
+  minimized". The minimize button now says what it will do, and a one-time notice
+  per launch explains the mode and offers a "Disable now" action.
+- A study slice that failed to reach the server is no longer stuck in the
+  offline queue. Only a manual sync chip on the timer screen used to drain it,
+  so after a failed `/study/stop` the group could show the old total for
+  minutes or until the app was restarted. The queue is now re-read and drained
+  automatically every minute (retrying failures, never re-sending a slice that
+  already went through), so the group total catches up without user action.
+
+## [1.2.5] - 2026-12-13
+
+### Fixed
+
+- Starting, pausing and stopping the timer no longer waits for the server before
+  the interface reacts. All three updated the local state only after the request
+  finished, so a slow round trip (up to the 3-second sync timeout) left the
+  button looking dead. The state now changes immediately and the request is sent
+  afterwards; an explicit refusal still rolls the start back before the action
+  completes, and a transport failure still keeps the offline local start and
+  queues the finished slice.
+- The group member grid no longer waits for the ranking and chat requests to load:
+  it was gated on all three, so a slow ranking left the whole tab behind a
+  spinner. Each tab now shows as soon as its own data arrives.
+- The group ranking and member lists no longer pay two sequential waits. Both the
+  authenticated host and the CDN fallback are asked at the same time and the
+  first answer with data wins, which is what left the group stats tab loading for
+  ~10-15 seconds when the first host was slow or empty.
+
+## [1.2.4] - 2026-12-12
+
+### Fixed
+
+- The country id a saved country uses is now verified against the API instead of
+  the incomplete offline list. The bundled list had 30 countries and the repair
+  table only covered those, so a country outside it kept whatever id it had —
+  including a telephone calling code, which every country-scoped endpoint
+  rejects with HTTP 500. All 105 countries and region codes the API publishes
+  are covered now (Iran `IR` → 21, Portugal → 104, Japan → 2, Korea → 1,
+  Canada → 37, Egypt → 55, …), verified both structurally against
+  `/category/countries` and by calling the ranking endpoint for all 105 ids
+  (105/105 answer 200). A saved country is still repaired by its ISO code on
+  read, and the complete list is re-resolved against the API when it loads, so a
+  wrong id cannot survive a single launch.
+- The country list is cached after a successful fetch, so a device that cannot
+  reach the endpoint no longer falls back to the 30-country subset (which had no
+  Iran at all) for the country picker.
+- An empty category board no longer leaves the Rankings tab blank: the region
+  board is shown instead and the empty state names the country and category that
+  were queried, so an empty result can be told apart from a failed one.
+- In a group, your own member card and its section follow the local timer rather
+  than the last 30-second poll, so stopping the timer stops showing you (and
+  counting you) as studying right away, and your card can no longer sit in the
+  "studying now" section while it says resting.
+
+## [1.2.3] - 2026-12-11
+
 ### Added
 
+- Mechanical translation parity tests for all 28 locale files: every file
+  parses, no empty values outside an explicit allowlist, pt and en stay in
+  key parity, the shared non-pt key set stays uniform with en as a superset,
+  and every locale provides a required floor key list (the stats/error family
+  and the theme-picker keys).
+
+### Fixed
+
+- Country-scoped screens no longer come back empty. The offline country list
+  shipped telephone calling codes instead of YPT's own ids (Portugal 351 rather
+  than 104, Japan 81 rather than 2, Korea 82 rather than 1, Canada 2 rather than
+  37, …; the United States' 1 even collided with South Korea). The ranking,
+  group-discovery and category endpoints answer HTTP 500 to those ids, so with a
+  saved country from that list the Daily/Weekly/Monthly rankings (and group
+  discovery and the category picker) rendered nothing, while Brazil and Spain
+  happened to work. The ids are correct now, and a saved wrong id is repaired by
+  country code on read, so existing installs recover without picking again.
+- Group member cards keep the accumulated study time. The row rendered only the
+  running session (`dl.st`), so starting a new session after studying four hours
+  put the member back at zero in the group. The accumulated total (`dl.sm`, which
+  the API reports for finished sessions) is now the base the live counter adds to.
+- Your own group card follows the local timer: stopping your session flips the
+  status and stops the counter immediately instead of waiting for the next
+  30-second poll that could keep showing you as studying, and the group data is
+  refreshed as soon as the session ends.
+- The 30 stats/error keys that lived only in the in-code fallback dictionary
+  are now real locale entries — pt/en/es/ko/ja/zh-CN/zh-TW carry translations,
+  and the other locales carry the English text they already displayed, so
+  official-language users no longer see raw fallbacks in the Statistics UI.
+- The three theme-picker keys (`theme_custom_*`) exist in all 28 locales
+  instead of leaking Portuguese literal fallbacks; the empty Russian
+  `phonelock_to_label` is filled and the UTF-8 BOM was removed from `pt.json`.
+
+## [1.2.2] - 2026-12-09
+
+### Added
+
+- Custom themes: create a theme with a name and author, adjust the core palette colors, choose solid or transparent side bars, and set a preset, image or animated (looping video) background with a live preview. Themes are exported/imported as self-contained `.dky` packages (with wallpaper and fonts) and persist across restarts. Without a manual choice, the app follows the operating system light/dark mode; the System option was removed from the theme picker.
+- **Desky Theme Studio**: editor dedicado em tela cheia com prévia construída de componentes reais (sidebar e barras em vidro, tipografia do cronômetro com cor/tamanho/contorno/sombra/glow), seleção direta de componentes, painéis contextuais de superfícies e wallpaper (efeitos, escala/posição, escopo por tela), edição de temas instalados, desfazer/refazer com recursos, color picker e export/import em pacotes `.dky` assinados. Um código de auditoria externa encontrou mais de vinte defeitos reais (regravável quebrado, export com perda, roundtrip impossível, glass invisível, `perScreen` não editável, undo sem bytes) e o ciclo de correções fechou todos, com o renderizador compartilhado entre prévia e app. **Nesta versão a opção de temas customizados fica desativada por padrão** (oculta no seletor atrás de um master flag; os presets seguem funcionando e temas custom já instalados continuam renderizando).
 - Planner tasks now offer an explicit subject selector, including **No subject**,
   and resolve subject names from the same timer state used by study sessions.
 - Open Planner tasks can start the real timer with their subject. The action sends
@@ -111,6 +214,8 @@ Before creating and pushing any release tag, the version string and build number
 
 ### Fixed
 
+- Theme Studio stabilization: saving or applying a theme a second time no longer fails (atomic upsert with rollback); exported `.dky` packages re-import losslessly; theme packages are signed (Ed25519 per installation) and strictly validated (size limits applied before reads, per-payload SHA-256, orphan/zip-slip/duplicate rejection); per-screen wallpapers edit, persist and render per route; undo restores imported bytes together with the spec; exports work on Windows; and the applied theme matches the editor preview.
+- Clearing the notification panel now persists every displayed notification ID locally, so cleared items stay hidden after reloading or recreating the app instead of reappearing on the next fetch (#5).
 - The app no longer exits silently when the single-instance channel cannot be
   created. `startOrForward` used to return `null` both when a payload had been
   forwarded to the running instance and when the lock could not be acquired at
@@ -203,6 +308,7 @@ Before creating and pushing any release tag, the version string and build number
   WCAG/widget assertions are not being treated as substitutes for that inspection.
 - Joining challenges is not supported; the Challenges tab is read-only.
 
+- A second stop after a completed session can resubmit that session locally; server-side deduplication is unverified. Group member/rank responses can also be applied out of order. Focused fixes and regression coverage remain pending in #5 and are not included in this release.
 - Group member time zones are unavailable from the API, so per-member reset remains unimplemented (#5 R24).
 - Break periods cannot be recorded with the current rest contract; timeline gaps are derived only (#11 R3).
 - Starting study from a completed task is intentionally disabled with a tooltip (#7 D23).
