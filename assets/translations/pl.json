@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "Ten ekran ma własny styl; globalny pozostaje nietknięty",
   "studio_scope_surface_global": "Edytowanie globalnego stylu wszystkich ekranów",
   "studio_scope_typography_override": "Ten ekran ma własną typografię; globalna pozostaje nietknięta",
-  "studio_scope_typography_global": "Edytowanie globalnej typografii wszystkich ekranów"
+  "studio_scope_typography_global": "Edytowanie globalnej typografii wszystkich ekranów",
+  "studio_beta_warning_title": "Funkcja w rozwoju",
+  "studio_beta_warning_body": "Theme Studio jest wciąż w rozwoju i może nie działać poprawnie. Znalazłeś problem albo masz sugestię? Zgłoś na https://github.com/huneyoliv/desky/issues — błędy i sugestie są mile widziane!",
+  "studio_beta_warning_open": "Otwórz mimo to"
 }

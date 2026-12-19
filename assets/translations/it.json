@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "Questa schermata ha uno stile proprio; quello globale resta intatto",
   "studio_scope_surface_global": "Modifica dello stile globale di tutte le schermate",
   "studio_scope_typography_override": "Questa schermata ha una tipografia propria; quella globale resta intatta",
-  "studio_scope_typography_global": "Modifica della tipografia globale di tutte le schermate"
+  "studio_scope_typography_global": "Modifica della tipografia globale di tutte le schermate",
+  "studio_beta_warning_title": "Funzione in sviluppo",
+  "studio_beta_warning_body": "Il Theme Studio è ancora in sviluppo e potrebbe non funzionare correttamente. Trovato un problema o hai un suggerimento? Segnalalo su https://github.com/huneyoliv/desky/issues — bug e suggerimenti sono benvenuti!",
+  "studio_beta_warning_open": "Apri comunque"
 }

@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "Šis ekranas turi savą stilių; bendras lieka nepaliestas",
   "studio_scope_surface_global": "Redaguojamas bendras visų ekranų stilius",
   "studio_scope_typography_override": "Šis ekranas turi savą tipografiją; bendra lieka nepaliesta",
-  "studio_scope_typography_global": "Redaguojama bendra visų ekranų tipografija"
+  "studio_scope_typography_global": "Redaguojama bendra visų ekranų tipografija",
+  "studio_beta_warning_title": "Vystoma funkcija",
+  "studio_beta_warning_body": "Theme Studio vis dar vystomas ir gali veikti netinkamai. Radote problemą ar turite pasiūlymą? Praneškite adresu https://github.com/huneyoliv/desky/issues — priimami ir klaidos, ir pasiūlymai!",
+  "studio_beta_warning_open": "Vis tiek atidaryti"
 }

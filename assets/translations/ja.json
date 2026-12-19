@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "この画面には専用のスタイルがあり、全体のスタイルは変更されません",
   "studio_scope_surface_global": "全画面の共通スタイルを編集中",
   "studio_scope_typography_override": "この画面には専用のタイポグラフィがあり、全体の設定は変更されません",
-  "studio_scope_typography_global": "全画面の共通タイポグラフィを編集中"
+  "studio_scope_typography_global": "全画面の共通タイポグラフィを編集中",
+  "studio_beta_warning_title": "開発中の機能",
+  "studio_beta_warning_body": "Theme Studio はまだ開発中のため、正しく動作しない場合があります。問題やご提案があれば https://github.com/huneyoliv/desky/issues までお知らせください。バグも提案も歓迎します！",
+  "studio_beta_warning_open": "それでも開く"
 }

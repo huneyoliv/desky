@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "此畫面擁有專屬樣式；全域樣式保持不變",
   "studio_scope_surface_global": "正在編輯所有畫面的全域樣式",
   "studio_scope_typography_override": "此畫面擁有專屬字型排版；全域設定保持不變",
-  "studio_scope_typography_global": "正在編輯所有畫面的全域字型排版"
+  "studio_scope_typography_global": "正在編輯所有畫面的全域字型排版",
+  "studio_beta_warning_title": "開發中的功能",
+  "studio_beta_warning_body": "Theme Studio 仍在開發中，可能無法正常運作。遇到問題或有建議？請在 https://github.com/huneyoliv/desky/issues 回報——Bug 與建議都歡迎！",
+  "studio_beta_warning_open": "仍要開啟"
 }

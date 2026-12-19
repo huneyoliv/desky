@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "Šim ekrānam ir savs stils; vispārējais paliek neskarts",
   "studio_scope_surface_global": "Rediģē vispārējo stilu visiem ekrāniem",
   "studio_scope_typography_override": "Šim ekrānam ir sava tipogrāfija; vispārējā paliek neskarta",
-  "studio_scope_typography_global": "Rediģē vispārējo tipogrāfiju visiem ekrāniem"
+  "studio_scope_typography_global": "Rediģē vispārējo tipogrāfiju visiem ekrāniem",
+  "studio_beta_warning_title": "Izstrādē esoša funkcija",
+  "studio_beta_warning_body": "Theme Studio joprojām ir izstrādē un var nedarboties pareizi. Atradāt problēmu vai jums ir ieteikums? Ziņojiet vietnē https://github.com/huneyoliv/desky/issues — gan kļūdas, gan ieteikumi ir laipni gaidīti!",
+  "studio_beta_warning_open": "Atvērt tik un tā"
 }

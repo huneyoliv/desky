@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "Layar ini memiliki gaya sendiri; gaya global tetap utuh",
   "studio_scope_surface_global": "Mengedit gaya global semua layar",
   "studio_scope_typography_override": "Layar ini memiliki tipografi sendiri; tipografi global tetap utuh",
-  "studio_scope_typography_global": "Mengedit tipografi global semua layar"
+  "studio_scope_typography_global": "Mengedit tipografi global semua layar",
+  "studio_beta_warning_title": "Fitur dalam pengembangan",
+  "studio_beta_warning_body": "Theme Studio masih dalam pengembangan dan mungkin belum berfungsi dengan benar. Menemukan masalah atau punya saran? Laporkan di https://github.com/huneyoliv/desky/issues — bug maupun saran kami terima!",
+  "studio_beta_warning_open": "Tetap buka"
 }

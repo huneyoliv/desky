@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "Màn hình này có kiểu riêng; kiểu chung vẫn giữ nguyên",
   "studio_scope_surface_global": "Đang chỉnh sửa kiểu chung của mọi màn hình",
   "studio_scope_typography_override": "Màn hình này có kiểu chữ riêng; kiểu chữ chung vẫn giữ nguyên",
-  "studio_scope_typography_global": "Đang chỉnh sửa kiểu chữ chung của mọi màn hình"
+  "studio_scope_typography_global": "Đang chỉnh sửa kiểu chữ chung của mọi màn hình",
+  "studio_beta_warning_title": "Tính năng đang phát triển",
+  "studio_beta_warning_body": "Theme Studio vẫn đang được phát triển và có thể chưa hoạt động chính xác. Gặp vấn đề hoặc có góp ý? Hãy báo cáo tại https://github.com/huneyoliv/desky/issues — cả lỗi lẫn góp ý đều được chào đón!",
+  "studio_beta_warning_open": "Vẫn mở"
 }

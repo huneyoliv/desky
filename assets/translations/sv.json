@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "Denna skärm har egen stil; den globala förblir orörd",
   "studio_scope_surface_global": "Redigerar global stil för alla skärmar",
   "studio_scope_typography_override": "Denna skärm har egen typografi; den globala förblir orörd",
-  "studio_scope_typography_global": "Redigerar global typografi för alla skärmar"
+  "studio_scope_typography_global": "Redigerar global typografi för alla skärmar",
+  "studio_beta_warning_title": "Funktion under utveckling",
+  "studio_beta_warning_body": "Theme Studio är fortfarande under utveckling och fungerar kanske inte korrekt. Hittat ett problem eller har ett förslag? Rapportera det på https://github.com/huneyoliv/desky/issues — både buggar och förslag är välkomna!",
+  "studio_beta_warning_open": "Öppna ändå"
 }

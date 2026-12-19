@@ -433,7 +433,53 @@ class ThemeSelectionDialog extends ConsumerWidget {
     );
   }
 
+  /// Warns that the Theme Studio is under development before opening it.
+  /// Returns true when the user chose to proceed anyway.
+  Future<bool> _confirmStudioBeta(
+    BuildContext context,
+    WidgetRef ref,
+    AppTranslation t,
+  ) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.science_outlined, size: 32),
+        title: Text(
+          t.tr('studio_beta_warning_title',
+              fallback: 'Recurso em desenvolvimento'),
+        ),
+        content: Text(
+          t.tr(
+            'studio_beta_warning_body',
+            fallback: 'O Theme Studio ainda está em desenvolvimento e pode '
+                'não funcionar corretamente. Encontrou algum problema ou tem '
+                'uma sugestão? Reporte em '
+                'https://github.com/huneyoliv/desky/issues — bugs e '
+                'sugestões são bem-vindos!',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(t.tr('cancel', fallback: 'Cancelar')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(t.tr('studio_beta_warning_open',
+                fallback: 'Abrir mesmo assim')),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
   Future<void> _openEditor(BuildContext context, WidgetRef ref) async {
+    if (!await _confirmStudioBeta(
+        context, ref, ref.read(appTranslationProvider))) {
+      return;
+    }
+    if (!context.mounted) return;
     final palette = ref.read(themeNotifierProvider);
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
@@ -450,6 +496,11 @@ class ThemeSelectionDialog extends ConsumerWidget {
     WidgetRef ref,
     CustomTheme theme,
   ) async {
+    if (!await _confirmStudioBeta(
+        context, ref, ref.read(appTranslationProvider))) {
+      return;
+    }
+    if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
       final store = ref.read(customThemeStoreProvider);

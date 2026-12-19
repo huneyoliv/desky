@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "Tällä näkymällä on oma tyyli; yleinen tyyli jää ennalleen",
   "studio_scope_surface_global": "Muokataan kaikkien näkymien yleistä tyyliä",
   "studio_scope_typography_override": "Tällä näkymällä on oma typografia; yleinen jää ennalleen",
-  "studio_scope_typography_global": "Muokataan kaikkien näkymien yleistä typografiaa"
+  "studio_scope_typography_global": "Muokataan kaikkien näkymien yleistä typografiaa",
+  "studio_beta_warning_title": "Kehityksen alla oleva ominaisuus",
+  "studio_beta_warning_body": "Theme Studio on vielä kehityksen alla eikä välttämättä toimi oikein. Löysitkö ongelman tai onko sinulla ehdotus? Ilmoita osoitteessa https://github.com/huneyoliv/desky/issues — sekä virheet että ehdotukset ovat tervetulleita!",
+  "studio_beta_warning_open": "Avaa silti"
 }

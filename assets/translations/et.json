@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "Sellel ekraanil on oma stiil; üldine stiil jääb puutumata",
   "studio_scope_surface_global": "Muudan kõigi ekraanide üldist stiili",
   "studio_scope_typography_override": "Sellel ekraanil on oma tipograafia; üldine jääb puutumata",
-  "studio_scope_typography_global": "Muudan kõigi ekraanide üldist tipograafiat"
+  "studio_scope_typography_global": "Muudan kõigi ekraanide üldist tipograafiat",
+  "studio_beta_warning_title": "Arenduses olev funktsioon",
+  "studio_beta_warning_body": "Theme Studio on veel arenduses ja ei pruagi korralikult töötada. Leidsid probleemi või sul on soovitus? Teata aadressil https://github.com/huneyoliv/desky/issues — nii vead kui soovitused on teretulnud!",
+  "studio_beta_warning_open": "Ava siiski"
 }

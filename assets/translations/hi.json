@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "इस स्क्रीन की अपनी शैली है; वैश्विक शैली अछूती रहती है",
   "studio_scope_surface_global": "सभी स्क्रीन की वैश्विक शैली संपादित हो रही है",
   "studio_scope_typography_override": "इस स्क्रीन की अपनी टाइपोग्राफी है; वैश्विक अछूती रहती है",
-  "studio_scope_typography_global": "सभी स्क्रीन की वैश्विक टाइपोग्राफी संपादित हो रही है"
+  "studio_scope_typography_global": "सभी स्क्रीन की वैश्विक टाइपोग्राफी संपादित हो रही है",
+  "studio_beta_warning_title": "विकासाधीन सुविधा",
+  "studio_beta_warning_body": "Theme Studio अभी विकास में है और ठीक से काम नहीं कर सकता। कोई समस्या मिली या कोई सुझाव है? https://github.com/huneyoliv/desky/issues पर रिपोर्ट करें — बग और सुझाव दोनों का स्वागत है!",
+  "studio_beta_warning_open": "फिर भी खोलें"
 }

@@ -3438,5 +3438,8 @@
   "studio_scope_surface_override": "Bu ekranın kendi stili var; genel stil olduğu gibi kalır",
   "studio_scope_surface_global": "Tüm ekranların genel stili düzenleniyor",
   "studio_scope_typography_override": "Bu ekranın kendi tipografisi var; genel olan olduğu gibi kalır",
-  "studio_scope_typography_global": "Tüm ekranların genel tipografisi düzenleniyor"
+  "studio_scope_typography_global": "Tüm ekranların genel tipografisi düzenleniyor",
+  "studio_beta_warning_title": "Geliştirilmekte olan özellik",
+  "studio_beta_warning_body": "Theme Studio hâlâ geliştirme aşamasında ve doğru çalışmayabilir. Bir sorun mu buldunuz, öneriniz mi var? https://github.com/huneyoliv/desky/issues adresine bildirin — hem hatalar hem öneriler memnuniyetle karşılanır!",
+  "studio_beta_warning_open": "Yine de aç"
 }

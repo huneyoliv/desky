@@ -8,6 +8,10 @@ Add new entries below the appropriate heading.
 
 ## Added
 
+- Theme Studio entry now warns it is a feature under development (28
+  locales): every entry point (Criar and editing an installed theme) shows a
+  dialog linking https://github.com/huneyoliv/desky/issues for bugs AND
+  suggestions; Cancelar stays in the picker, Abrir mesmo assim proceeds.
 - Theme Studio: palette editor covering all 18 schema color tokens, grouped
   (surfaces, borders, brand, text, heatmap), with a one-click reset to the
   base preset's palette. Custom themes could previously inherit only the exact

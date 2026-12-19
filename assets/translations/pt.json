@@ -3566,5 +3566,8 @@
     "studio_scope_surface_override":  "Esta tela tem estilo próprio; o estilo global fica intacto",
     "studio_scope_surface_global":  "Editando o estilo global de todas as telas",
     "studio_scope_typography_override":  "Esta tela tem tipografia própria; a global fica intacta",
-    "studio_scope_typography_global":  "Editando a tipografia global de todas as telas"
+    "studio_scope_typography_global":  "Editando a tipografia global de todas as telas",
+    "studio_beta_warning_title":  "Recurso em desenvolvimento",
+    "studio_beta_warning_body":  "O Theme Studio ainda está em desenvolvimento e pode não funcionar corretamente. Encontrou algum problema ou tem uma sugestão? Reporte em https://github.com/huneyoliv/desky/issues — bugs e sugestões são bem-vindos!",
+    "studio_beta_warning_open":  "Abrir mesmo assim"
 }
