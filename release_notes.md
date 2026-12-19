@@ -1,34 +1,57 @@
 ### Added
 
-- Mechanical translation parity tests for all 28 locale files: every file
-  parses, no empty values outside an explicit allowlist, pt and en stay in
-  key parity, the shared non-pt key set stays uniform with en as a superset,
-  and every locale provides a required floor key list (the stats/error family
-  and the theme-picker keys).
+- **Per-screen theming end-to-end.** The Theme Studio can now scope wallpaper,
+  surfaces and typography to a single screen, the live preview shows the
+  scoped result, and the real app renders it — navigation, top tabs, the timer
+  header, the main cards of profile/ranks/groups/store/challenges/flashcards/
+  smartbook, the notifications header and cards, the planner side panel, the
+  login fields and themed dialogs. Without a themed surface every one of those
+  keeps the exact previous palette look.
+- **Theme Studio completed.** Palette editor (all 18 schema color tokens,
+  grouped, one-click reset to the base preset), typography editor for all 8
+  text roles with font import (TTF/OTF), outline, shadow and glow, a
+  per-screen preview selector with per-screen specimens, a Resources panel
+  for imported fonts/images/videos, and undo/redo with grouped slider steps.
+- **Timer sound effects are real.** The "Efeitos Sonoros do Cronômetro"
+  toggle used to save a preference that nothing read — no code in the app
+  ever played audio (issue #5). Starting, pausing and stopping a session and
+  finishing a Pomodoro phase now play short bundled tones; the toggle is
+  honoured on every call and a missing audio output can never crash the timer.
+- **The Studio warns it is under development.** Every entry point shows a
+  dialog in all 28 locales linking https://github.com/huneyoliv/desky/issues
+  for bugs AND suggestions; Cancelar stays in the picker, Abrir mesmo assim
+  proceeds.
+- **~143 Theme Studio strings localized natively in all 28 locales**, with
+  mechanical parity tests enforcing the key set.
 
 ### Fixed
 
-- Country-scoped screens no longer come back empty. The offline country list
-  shipped telephone calling codes instead of YPT's own ids (Portugal 351 rather
-  than 104, Japan 81 rather than 2, Korea 82 rather than 1, Canada 2 rather than
-  37, …; the United States' 1 even collided with South Korea). The ranking,
-  group-discovery and category endpoints answer HTTP 500 to those ids, so with a
-  saved country from that list the Daily/Weekly/Monthly rankings (and group
-  discovery and the category picker) rendered nothing, while Brazil and Spain
-  happened to work. The ids are correct now, and a saved wrong id is repaired by
-  country code on read, so existing installs recover without picking again.
-- Group member cards keep the accumulated study time. The row rendered only the
-  running session (`dl.st`), so starting a new session after studying four hours
-  put the member back at zero in the group. The accumulated total (`dl.sm`, which
-  the API reports for finished sessions) is now the base the live counter adds to.
-- Your own group card follows the local timer: stopping your session flips the
-  status and stops the counter immediately instead of waiting for the next
-  30-second poll that could keep showing you as studying, and the group data is
-  refreshed as soon as the session ends.
-- The 30 stats/error keys that lived only in the in-code fallback dictionary
-  are now real locale entries — pt/en/es/ko/ja/zh-CN/zh-TW carry translations,
-  and the other locales carry the English text they already displayed, so
-  official-language users no longer see raw fallbacks in the Statistics UI.
-- The three theme-picker keys (`theme_custom_*`) exist in all 28 locales
-  instead of leaking Portuguese literal fallbacks; the empty Russian
-  `phonelock_to_label` is filled and the UTF-8 BOM was removed from `pt.json`.
+- The desktop scrollbar thumb is now 10px (14px hovered/dragging) with a 48px
+  minimum length, instead of the 8px framework default users reported as too
+  narrow to grab with the mouse (issue #5).
+- Theme Studio / Importar / custom-theme sections were dead code:
+  `kCustomThemesEnabled` was hard-coded to `false`, hiding the whole
+  custom-theme pipeline behind a flag that could never be turned on. The flag
+  and the legacy dialog were removed; the picker always lists installed
+  custom themes.
+- `ThemeSpec.copyWith` dropped `basePresetId`, `palette`, `paletteBrightness`,
+  `typography` and `wallpaper`; it is now full-field with validated
+  `withPaletteColor` / `withTypographyRole` helpers.
+- `ThemeStudioController._withoutResource` dropped `paletteBrightness` and
+  provenance metadata when removing a resource.
+- `ThemeSurface.copyWith` turned a null gradient into an empty list, which
+  crashed painting for any themed surface without a gradient.
+- Reusing the app-wide `apply` translation key in the Studio top bar rendered
+  the group-action text and overflowed the bar.
+
+### Known Limitations
+
+- Fonts: only TTF/OTF are accepted (no WOFF/WOFF2).
+- Animated GIF wallpapers render essentially static in the Studio preview;
+  video wallpapers show a placeholder there (real playback happens in the app
+  shell).
+- The preview body is a per-screen specimen, not the real screens.
+- ~340 hard-coded `Color(...)`/`Colors.*` usages outside `lib/core/theme`
+  still ignore custom themes on some deep widgets.
+- Sound enhancements requested in issue #5 (repeat-until-acknowledged task
+  sound, multiple sound options) are planned follow-ups.

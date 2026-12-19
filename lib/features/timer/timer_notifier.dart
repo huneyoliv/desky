@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/json_utils.dart';
 import '../../core/utils/study_day_helper.dart';
+import '../../core/sound/sound_effects.dart';
 import '../../data/models/subject_model.dart';
 import '../../data/repositories/subject_repository.dart';
 import '../../data/repositories/timer_repository.dart';
@@ -637,6 +638,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       restStartAt: null,
       sessionRestMs: 0,
     );
+    unawaited(SoundEffects.play(AppSound.sessionStart));
 
     _ticker?.cancel();
     _startTicker();
@@ -776,6 +778,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
   Future<void> _advancePomodoroPhase() async {
     final now = DateTime.now();
+    unawaited(SoundEffects.play(AppSound.cycleComplete));
 
     if (state.pomodoroPhase == PomodoroPhase.focus) {
       await _syncCompletedFocusSession();
@@ -971,6 +974,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       lastSyncedSessionElapsedMs: state.sessionElapsedMs,
       clearSessionStartAt: true,
     );
+    unawaited(SoundEffects.play(AppSound.sessionPause));
 
     _ticker?.cancel();
     _cancelReconcileTimer();
@@ -1010,6 +1014,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       clearSessionStartAt: true,
       clearRestStartAt: true,
     );
+    unawaited(SoundEffects.play(AppSound.sessionStop));
     await _sessionStore.clear();
 
     if (pending != null) await _syncCompletedFocusSession(capture: pending);

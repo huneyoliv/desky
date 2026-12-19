@@ -65,6 +65,22 @@ class AppTheme {
         error: AppColors.error,
         onError: palette.isLight ? Colors.white : Colors.black,
       ),
+      // The desktop scrollbar thumb used to be the 8px default, which users
+      // reported as too narrow to grab with the mouse (issue #5). A thicker
+      // thumb with a larger minimum length doubles the drag target.
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.hovered) ||
+                  states.contains(WidgetState.dragged)
+              ? 14.0
+              : 10.0,
+        ),
+        minThumbLength: 48,
+        radius: const Radius.circular(7),
+        crossAxisMargin: 2,
+        mainAxisMargin: 2,
+      ),
       cardTheme: CardThemeData(
         color: palette.card,
         elevation: 0,
