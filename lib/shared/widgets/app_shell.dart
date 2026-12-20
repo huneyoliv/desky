@@ -9,6 +9,8 @@ import 'classic_zoom.dart';
 import 'sidebar_nav.dart';
 
 class AppShell extends ConsumerWidget {
+  static const Key exitFocusButtonKey = ValueKey('app-shell-exit-focus');
+
   final Widget child;
   final String currentRoute;
 
@@ -56,10 +58,13 @@ class AppShell extends ConsumerWidget {
               ],
             ),
 
-          // Floating Exit Focus Button when in Focus Mode
+          // Floating Exit Focus Button when in Focus Mode.
+          // Anchored at bottom-left so it never overlaps top headers (e.g.
+          // TimerScreen's "Total Time Today" slot at top-left).
           if (isFocusActive)
             Positioned(
-              top: 16,
+              key: AppShell.exitFocusButtonKey,
+              bottom: 16,
               left: 16,
               child: Material(
                 color: Colors.transparent,
