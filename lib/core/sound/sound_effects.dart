@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/repositories/settings_repository.dart';
@@ -53,11 +56,39 @@ class SoundEffects {
     return prefs.getBool(SettingsRepository.keySoundEffects) ?? true;
   }
 
+  /// True when a WidgetsBinding exists. The player constructor subscribes to
+  /// a platform EventChannel, which throws outside a binding (pure FakeAsync
+  /// unit tests, background isolates) — and that error fires asynchronously,
+  /// OUTSIDE any try/catch around the awaited call. So the player is only
+  /// ever created when a binding is provably ready.
+  static bool _bindingReady() {
+    try {
+      // The instance getter itself throws when the binding was never
+      // initialized, so merely touching it inside the try is the check.
+      WidgetsBinding.instance;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// True inside automated tests (the flutter_test runner sets FLUTTER_TEST).
+  ///
+  /// The audioplayers constructor kicks off an asynchronous platform `init`
+  /// that nothing awaits; under a test binding that future rejects and the
+  /// error surfaces at the ZONE level, outside any try/catch around the
+  /// awaited call — failing unrelated unit tests. Automated tests must be
+  /// silent anyway, so playback is skipped entirely there.
+  static bool _inTestEnvironment() =>
+      Platform.environment.containsKey('FLUTTER_TEST');
+
   /// Fire-and-forget playback. Everything here is guarded: a missing or
   /// blocked audio output (no plugin channel, no output device) must never
   /// crash the timer, so every error is swallowed.
   static Future<void> play(AppSound sound) async {
     try {
+      if (!_bindingReady()) return;
+      if (_inTestEnvironment()) return;
       if (!await _isEnabled()) return;
       await _getPlayer().play(
             AssetSource('sounds/${sound.fileName}.wav'),

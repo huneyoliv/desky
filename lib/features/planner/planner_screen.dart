@@ -970,13 +970,15 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                 // Left Sidebar - Calendar & D-Days. Themed by the planner
                 // screen's `containers` surface; the fallback keeps the
                 // palette surface with its right divider.
-                ScreenSurfaceBox(
-                  screenId: ThemeComponentIds.screenPlanner,
-                  surfaceId: ThemeSurfaceIds.containers,
-                  fallbackColor: palette.surface,
-                  fallbackBorder:
-                      Border(right: BorderSide(color: palette.border)),
-                  child: SingleChildScrollView(
+                SizedBox(
+                  width: 380,
+                  child: ScreenSurfaceBox(
+                    screenId: ThemeComponentIds.screenPlanner,
+                    surfaceId: ThemeSurfaceIds.containers,
+                    fallbackColor: palette.surface,
+                    fallbackBorder:
+                        Border(right: BorderSide(color: palette.border)),
+                    child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1084,6 +1086,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                       ],
                     ),
                   ),
+                ),
                 ),
 
                 // Right Column - To-Do Checklist
