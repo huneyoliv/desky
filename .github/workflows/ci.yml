@@ -39,7 +39,7 @@ jobs:
       - name: Install Linux build dependencies for tests
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libsecret-1-dev libjsoncpp-dev libmpv-dev mpv
+          sudo apt-get install -y -qq libsecret-1-dev libjsoncpp-dev libmpv-dev mpv libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
 
       - name: Get Flutter dependencies
         run: flutter pub get
@@ -77,7 +77,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev libmpv-dev mpv
+          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev libmpv-dev mpv libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
 
       - name: Get Flutter dependencies
         run: flutter pub get
