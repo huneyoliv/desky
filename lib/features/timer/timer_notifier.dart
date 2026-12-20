@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/utils/json_utils.dart';
 import '../../core/utils/study_day_helper.dart';
 import '../../core/sound/sound_effects.dart';
@@ -237,7 +238,22 @@ class TimerNotifier extends StateNotifier<TimerState> {
     ready = _bootstrap();
   }
 
+  static const String _prefPomodoroFocusKey = 'pomodoro_focus_minutes';
+  static const String _prefPomodoroShortBreakKey =
+      'pomodoro_short_break_minutes';
+  static const String _prefPomodoroLongBreakKey =
+      'pomodoro_long_break_minutes';
+  static const String _prefPomodoroTotalCyclesKey = 'pomodoro_total_cycles';
+  static const String _prefPomodoroAutoStartBreaksKey =
+      'pomodoro_auto_start_breaks';
+  static const String _prefPomodoroAutoStartFocusKey =
+      'pomodoro_auto_start_focus';
+
+  bool _pomodoroConfiguredInSession = false;
+
   Future<void> _bootstrap() async {
+    await _loadPomodoroSettings();
+    if (!mounted) return;
     final snapshot = await _sessionStore.load();
     if (!mounted) return;
     if (snapshot != null) {
@@ -246,6 +262,75 @@ class TimerNotifier extends StateNotifier<TimerState> {
     await reconcileWithServer();
     if (!mounted) return;
     if (state.isRunning) _ensureReconcileTimer();
+  }
+
+  Future<void> _loadPomodoroSettings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted || _pomodoroConfiguredInSession) return;
+      final savedFocus = prefs.getInt(_prefPomodoroFocusKey);
+      final savedShort = prefs.getInt(_prefPomodoroShortBreakKey);
+      final savedLong = prefs.getInt(_prefPomodoroLongBreakKey);
+      final savedCycles = prefs.getInt(_prefPomodoroTotalCyclesKey);
+      final savedAutoBreaks = prefs.getBool(_prefPomodoroAutoStartBreaksKey);
+      final savedAutoFocus = prefs.getBool(_prefPomodoroAutoStartFocusKey);
+
+      if (savedFocus == null &&
+          savedShort == null &&
+          savedLong == null &&
+          savedCycles == null &&
+          savedAutoBreaks == null &&
+          savedAutoFocus == null) {
+        return;
+      }
+
+      final newFocus = savedFocus ?? state.pomodoroFocusMinutes;
+      final newShort = savedShort ?? state.pomodoroShortBreakMinutes;
+      final newLong = savedLong ?? state.pomodoroLongBreakMinutes;
+      final newCycles = savedCycles ?? state.totalPomodoroCycles;
+      final newAutoBreaks = savedAutoBreaks ?? state.autoStartBreaks;
+      final newAutoFocus = savedAutoFocus ?? state.autoStartFocus;
+
+      int newRemaining = state.pomodoroRemainingMs;
+      if (!state.isRunning && !state.isPaused) {
+        if (state.pomodoroPhase == PomodoroPhase.focus) {
+          newRemaining = newFocus * 60 * 1000;
+        } else if (state.pomodoroPhase == PomodoroPhase.shortBreak) {
+          newRemaining = newShort * 60 * 1000;
+        } else {
+          newRemaining = newLong * 60 * 1000;
+        }
+      }
+
+      state = state.copyWith(
+        pomodoroFocusMinutes: newFocus,
+        pomodoroShortBreakMinutes: newShort,
+        pomodoroLongBreakMinutes: newLong,
+        totalPomodoroCycles: newCycles,
+        autoStartBreaks: newAutoBreaks,
+        autoStartFocus: newAutoFocus,
+        pomodoroRemainingMs: newRemaining,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _savePomodoroSettings({
+    required int focusMinutes,
+    required int shortBreakMinutes,
+    required int longBreakMinutes,
+    required int totalCycles,
+    required bool autoStartBreaks,
+    required bool autoStartFocus,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_prefPomodoroFocusKey, focusMinutes);
+      await prefs.setInt(_prefPomodoroShortBreakKey, shortBreakMinutes);
+      await prefs.setInt(_prefPomodoroLongBreakKey, longBreakMinutes);
+      await prefs.setInt(_prefPomodoroTotalCyclesKey, totalCycles);
+      await prefs.setBool(_prefPomodoroAutoStartBreaksKey, autoStartBreaks);
+      await prefs.setBool(_prefPomodoroAutoStartFocusKey, autoStartFocus);
+    } catch (_) {}
   }
 
   void _ensureReconcileTimer() {
@@ -598,6 +683,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       }
     }
 
+    _pomodoroConfiguredInSession = true;
     state = state.copyWith(
       pomodoroFocusMinutes: newFocus,
       pomodoroShortBreakMinutes: newShort,
@@ -607,6 +693,14 @@ class TimerNotifier extends StateNotifier<TimerState> {
       autoStartFocus: newAutoFocus,
       pomodoroRemainingMs: newRemaining,
     );
+    unawaited(_savePomodoroSettings(
+      focusMinutes: newFocus,
+      shortBreakMinutes: newShort,
+      longBreakMinutes: newLong,
+      totalCycles: newCycles,
+      autoStartBreaks: newAutoBreaks,
+      autoStartFocus: newAutoFocus,
+    ));
   }
 
   Future<void> startStudy({int? taskId}) async {

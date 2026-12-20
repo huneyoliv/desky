@@ -5,6 +5,7 @@ import 'package:desky/data/repositories/timer_repository.dart';
 import 'package:desky/features/timer/timer_notifier.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MockAdapter implements HttpClientAdapter {
   final Map<String, dynamic> Function(RequestOptions options) handler;
@@ -161,6 +162,45 @@ void main() {
       expect(notifier.state.isRunning, false);
       expect(notifier.state.pomodoroPhase, PomodoroPhase.focus);
       expect(notifier.state.pomodoroRemainingMs, 25 * 60 * 1000);
+    });
+
+    test('configurePomodoro persists settings across TimerNotifier restarts',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+
+      final first = TimerNotifier(
+        timerRepository: timerRepo,
+        subjectRepository: subjectRepo,
+      );
+      await first.ready;
+
+      first.configurePomodoro(
+        focusMinutes: 50,
+        shortBreakMinutes: 10,
+        longBreakMinutes: 30,
+        totalCycles: 3,
+        autoStartBreaks: true,
+        autoStartFocus: true,
+      );
+      // Allow the fire-and-forget SharedPreferences writes to settle.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      first.dispose();
+
+      final second = TimerNotifier(
+        timerRepository: timerRepo,
+        subjectRepository: subjectRepo,
+      );
+      await second.ready;
+
+      expect(second.state.pomodoroFocusMinutes, 50);
+      expect(second.state.pomodoroShortBreakMinutes, 10);
+      expect(second.state.pomodoroLongBreakMinutes, 30);
+      expect(second.state.totalPomodoroCycles, 3);
+      expect(second.state.autoStartBreaks, true);
+      expect(second.state.autoStartFocus, true);
+      expect(second.state.pomodoroRemainingMs, 50 * 60 * 1000);
+      second.dispose();
     });
   });
 }
