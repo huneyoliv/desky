@@ -240,7 +240,8 @@ class ThemeSelectionDialog extends ConsumerWidget {
             label: Text(t.tr('theme_custom_import', fallback: 'Importar')),
           ),
           IconButton(
-            tooltip: 'Minha assinatura de temas',
+            tooltip: t.tr('theme_signature_tooltip',
+                fallback: 'Minha assinatura de temas'),
             onPressed: () => _showSigningIdentity(context, ref),
             icon: const Icon(Icons.key_outlined),
           ),
@@ -261,6 +262,7 @@ class ThemeSelectionDialog extends ConsumerWidget {
 
   Widget _buildCustomTile(BuildContext context, WidgetRef ref,
       DeskyThemePalette active, CustomTheme theme) {
+    final t = ref.watch(appTranslationProvider);
     final isSelected = active.id == theme.palette.id;
     return InkWell(
       onTap: () =>
@@ -294,7 +296,8 @@ class ThemeSelectionDialog extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'por ${theme.author}',
+                    t.tr('theme_by_author',
+                        args: [theme.author], fallback: 'por ${theme.author}'),
                     style: TextStyle(color: active.textSecondary, fontSize: 11),
                   ),
                 ],
@@ -304,13 +307,14 @@ class ThemeSelectionDialog extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: 'Editar',
+                  tooltip: t.tr('theme_tile_edit_tooltip', fallback: 'Editar'),
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   color: active.textSecondary,
                   onPressed: () => _openExistingEditor(context, ref, theme),
                 ),
                 IconButton(
-                  tooltip: 'Exportar',
+                  tooltip:
+                      t.tr('theme_tile_export_tooltip', fallback: 'Exportar'),
                   icon: const Icon(Icons.ios_share, size: 18),
                   color: active.textSecondary,
                   onPressed: () => _exportTheme(context, ref, theme),
@@ -325,6 +329,7 @@ class ThemeSelectionDialog extends ConsumerWidget {
 
   Future<void> _importTheme(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
+    final t = ref.read(appTranslationProvider);
     try {
       final picked = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -341,18 +346,23 @@ class ThemeSelectionDialog extends ConsumerWidget {
         final trusted = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('Confiar no signatário?'),
+            title: Text(t.tr('theme_trust_title',
+                fallback: 'Confiar no signatário?')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'O pacote tem uma assinatura válida, mas esta identidade '
-                    'ainda não é confiável. Confira o fingerprint com quem '
-                    'compartilhou o tema. A assinatura garante integridade e '
-                    'autoria da chave; os arquivos também passarão pela '
-                    'validação de segurança do Desky.',
+                  Text(
+                    t.tr(
+                      'theme_trust_body',
+                      fallback: 'O pacote tem uma assinatura válida, mas esta '
+                          'identidade ainda não é confiável. Confira o '
+                          'fingerprint com quem compartilhou o tema. A '
+                          'assinatura garante integridade e autoria da chave; '
+                          'os arquivos também passarão pela validação de '
+                          'segurança do Desky.',
+                    ),
                   ),
                   const SizedBox(height: 16),
                   SelectableText(
@@ -365,11 +375,12 @@ class ThemeSelectionDialog extends ConsumerWidget {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancelar'),
+                child: Text(t.tr('cancel', fallback: 'Cancelar')),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Confiar e importar'),
+                child: Text(t.tr('theme_trust_confirm',
+                    fallback: 'Confiar e importar')),
               ),
             ],
           ),
@@ -383,15 +394,26 @@ class ThemeSelectionDialog extends ConsumerWidget {
         SnackBar(
           content: Text(
             result.deduplicated
-                ? 'Tema já estava instalado.'
-                : 'Tema "${result.theme.name}" importado com assinatura verificada.',
+                ? t.tr('theme_import_already',
+                    fallback: 'Tema já estava instalado.')
+                : t.tr(
+                    'theme_import_verified',
+                    args: [result.theme.name],
+                    fallback:
+                        'Tema "${result.theme.name}" importado com assinatura verificada.',
+                  ),
           ),
         ),
       );
     } catch (error) {
       if (context.mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Falha ao importar tema: $error')),
+          SnackBar(
+            content: Text(
+              t.tr('theme_import_failed',
+                  args: ['$error'], fallback: 'Falha ao importar tema: $error'),
+            ),
+          ),
         );
       }
     }
@@ -402,19 +424,24 @@ class ThemeSelectionDialog extends ConsumerWidget {
     WidgetRef ref,
   ) async {
     final identity = await ref.read(themeSigningServiceProvider).getIdentity();
+    final t = ref.read(appTranslationProvider);
     if (!context.mounted) return;
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Minha assinatura de temas'),
+        title: Text(t.tr('theme_signature_tooltip',
+            fallback: 'Minha assinatura de temas')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Compartilhe este fingerprint público para que outra instalação '
-              'confira a origem dos seus pacotes. A chave privada não sai '
-              'deste dispositivo.',
+            Text(
+              t.tr(
+                'theme_signature_body',
+                fallback: 'Compartilhe este fingerprint público para que '
+                    'outra instalação confira a origem dos seus pacotes. A '
+                    'chave privada não sai deste dispositivo.',
+              ),
             ),
             const SizedBox(height: 16),
             SelectableText(
@@ -426,7 +453,7 @@ class ThemeSelectionDialog extends ConsumerWidget {
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Fechar'),
+            child: Text(t.tr('close', fallback: 'Fechar')),
           ),
         ],
       ),
@@ -505,7 +532,11 @@ class ThemeSelectionDialog extends ConsumerWidget {
     try {
       final store = ref.read(customThemeStoreProvider);
       final spec = await store.loadSpec(theme.id);
-      if (spec == null) throw StateError('Tema instalado não encontrado.');
+      if (spec == null) {
+        throw StateError(ref
+            .read(appTranslationProvider)
+            .tr('theme_not_found', fallback: 'Tema instalado não encontrado.'));
+      }
       final resources = await store.loadSpecResources(theme.id);
       if (!context.mounted) return;
       await Navigator.of(context, rootNavigator: true).push(
@@ -520,7 +551,15 @@ class ThemeSelectionDialog extends ConsumerWidget {
     } catch (error) {
       if (context.mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Falha ao abrir o tema: $error')),
+          SnackBar(
+            content: Text(
+              ref
+                  .read(appTranslationProvider)
+                  .tr('theme_open_failed',
+                      args: ['$error'],
+                      fallback: 'Falha ao abrir o tema: $error'),
+            ),
+          ),
         );
       }
     }
@@ -536,11 +575,19 @@ class ThemeSelectionDialog extends ConsumerWidget {
       );
       if (path == null || path.isEmpty) return;
       await ref.read(customThemeStoreProvider).exportTheme(theme.id, path);
+      final t = ref.read(appTranslationProvider);
       messenger.showSnackBar(
-          const SnackBar(content: Text('Tema exportado com sucesso.')));
+          SnackBar(
+              content: Text(
+                  t.tr('theme_export_ok', fallback: 'Tema exportado com sucesso.'))));
     } catch (error) {
       messenger.showSnackBar(
-          SnackBar(content: Text('Falha ao exportar tema: $error')));
+          SnackBar(
+              content: Text(ref
+                  .read(appTranslationProvider)
+                  .tr('theme_export_failed',
+                      args: ['$error'],
+                      fallback: 'Falha ao exportar tema: $error'))));
     }
   }
 

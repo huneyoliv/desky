@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Mengedit tipografi global semua layar",
   "studio_beta_warning_title": "Fitur dalam pengembangan",
   "studio_beta_warning_body": "Theme Studio masih dalam pengembangan dan mungkin belum berfungsi dengan benar. Menemukan masalah atau punya saran? Laporkan di https://github.com/huneyoliv/desky/issues — bug maupun saran kami terima!",
-  "studio_beta_warning_open": "Tetap buka"
+  "studio_beta_warning_open": "Tetap buka",
+  "theme_signature_tooltip": "Tanda tangan tema saya",
+  "theme_by_author": "oleh {}",
+  "theme_tile_edit_tooltip": "Edit",
+  "theme_tile_export_tooltip": "Ekspor",
+  "theme_trust_title": "Percayai penandatangan?",
+  "theme_trust_body": "Paket memiliki tanda tangan yang valid, tetapi identitas ini belum dipercaya. Cocokkan fingerprint dengan orang yang membagikan tema. Tanda tangan menjamin integritas dan kepemilikan kunci; berkas juga melewati validasi keamanan Desky.",
+  "theme_trust_confirm": "Percayai dan impor",
+  "theme_import_already": "Tema sudah terpasang.",
+  "theme_import_verified": "Tema \"{}\" diimpor dengan tanda tangan terverifikasi.",
+  "theme_import_failed": "Gagal mengimpor tema: {}",
+  "theme_open_failed": "Gagal membuka tema: {}",
+  "theme_signature_body": "Bagikan fingerprint publik ini agar instalasi lain dapat memverifikasi asal paket Anda. Kunci privat tidak pernah keluar dari perangkat ini.",
+  "theme_not_found": "Tema terpasang tidak ditemukan.",
+  "theme_export_ok": "Tema berhasil diekspor.",
+  "theme_export_failed": "Gagal mengekspor tema: {}"
 }

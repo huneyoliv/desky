@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/models/country_model.dart';
 import '../../data/repositories/settings_repository.dart';
@@ -182,7 +183,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     await _repository.saveLanguage(languageCode);
     if (!mounted) return;
     state = state.copyWith(selectedLanguage: languageCode);
-    await loadCategories(language: languageCode);
+    // A recarga das categorias depende de rede: o seletor de idiomas não
+    // deve esperar por ela (o diálogo precisava do retorno para fechar, e
+    // esperas de rede empilhadas já foram relatadas como travamento).
+    unawaited(loadCategories(language: languageCode)
+        .catchError((Object _) {}));
   }
 
   Future<void> setDayResetHour(int hour) async {

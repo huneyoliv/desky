@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Edytowanie globalnej typografii wszystkich ekranów",
   "studio_beta_warning_title": "Funkcja w rozwoju",
   "studio_beta_warning_body": "Theme Studio jest wciąż w rozwoju i może nie działać poprawnie. Znalazłeś problem albo masz sugestię? Zgłoś na https://github.com/huneyoliv/desky/issues — błędy i sugestie są mile widziane!",
-  "studio_beta_warning_open": "Otwórz mimo to"
+  "studio_beta_warning_open": "Otwórz mimo to",
+  "theme_signature_tooltip": "Moje podpisy motywów",
+  "theme_by_author": "autor: {}",
+  "theme_tile_edit_tooltip": "Edytuj",
+  "theme_tile_export_tooltip": "Eksportuj",
+  "theme_trust_title": "Zaufać podpisującemu?",
+  "theme_trust_body": "Pakiet ma ważny podpis, ale ta tożsamość nie jest jeszcze zaufana. Porównaj odcisk z osobą, która udostępniła motyw. Podpis gwarantuje integralność i autorstwo klucza; pliki przejdą też przez kontrolę bezpieczeństwa Desky.",
+  "theme_trust_confirm": "Zaufaj i importuj",
+  "theme_import_already": "Motyw był już zainstalowany.",
+  "theme_import_verified": "Motyw \"{}\" zaimportowany z zweryfikowanym podpisem.",
+  "theme_import_failed": "Błąd importowania motywu: {}",
+  "theme_open_failed": "Błąd otwierania motywu: {}",
+  "theme_signature_body": "Udostępnij ten publiczny odcisk, aby inna instalacja mogła zweryfikować pochodzenie twoich pakietów. Klucz prywatny nigdy nie opuszcza tego urządzenia.",
+  "theme_not_found": "Nie znaleziono zainstalowanego motywu.",
+  "theme_export_ok": "Motyw wyeksportowany.",
+  "theme_export_failed": "Błąd eksportowania motywu: {}"
 }

@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "กำลังแก้ไขตัวอักษรทั่วไปของทุกหน้าจอ",
   "studio_beta_warning_title": "ฟีเจอร์ที่กำลังพัฒนา",
   "studio_beta_warning_body": "Theme Studio ยังอยู่ในระหว่างการพัฒนาและอาจทำงานไม่ถูกต้อง พบปัญหาหรือมีข้อเสนอแนะ? รายงานได้ที่ https://github.com/huneyoliv/desky/issues — ทั้งบั๊กและข้อเสนอแนะยินดีรับ!",
-  "studio_beta_warning_open": "เปิดอยู่ดี"
+  "studio_beta_warning_open": "เปิดอยู่ดี",
+  "theme_signature_tooltip": "ลายเซ็นธีมของฉัน",
+  "theme_by_author": "โดย {}",
+  "theme_tile_edit_tooltip": "แก้ไข",
+  "theme_tile_export_tooltip": "ส่งออก",
+  "theme_trust_title": "เชื่อถือผู้ลงนามหรือไม่?",
+  "theme_trust_body": "แพ็กเกจมีลายเซ็นที่ถูกต้อง แต่ตัวตนนี้ยังไม่ได้รับความไว้วางใจ โปรดตรวจสอบลายพิมพ์กับผู้ที่แชร์ธีม ลายเซ็นรับประกันความถูกต้องและเจ้าของคีย์ ไฟล์ยังผ่านการตรวจสอบความปลอดภัยของ Desky ด้วย",
+  "theme_trust_confirm": "เชื่อถือและนำเข้า",
+  "theme_import_already": "ติดตั้งธีมนี้ไว้แล้ว",
+  "theme_import_verified": "นำเข้าธีม \"{}\" ด้วยลายเซ็นที่ตรวจสอบแล้ว",
+  "theme_import_failed": "นำเข้าธีมล้มเหลว: {}",
+  "theme_open_failed": "เปิดธีมล้มเหลว: {}",
+  "theme_signature_body": "แชร์ลายพิมพ์สาธารณะนี้เพื่อให้การติดตั้งอื่นตรวจสอบที่มาของแพ็กเกจของคุณได้ กุญแจส่วนตัวจะไม่ออกจากอุปกรณ์นี้",
+  "theme_not_found": "ไม่พบธีมที่ติดตั้ง",
+  "theme_export_ok": "ส่งออกธีมสำเร็จ",
+  "theme_export_failed": "ส่งออกธีมล้มเหลว: {}"
 }

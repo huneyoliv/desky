@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "सभी स्क्रीन की वैश्विक टाइपोग्राफी संपादित हो रही है",
   "studio_beta_warning_title": "विकासाधीन सुविधा",
   "studio_beta_warning_body": "Theme Studio अभी विकास में है और ठीक से काम नहीं कर सकता। कोई समस्या मिली या कोई सुझाव है? https://github.com/huneyoliv/desky/issues पर रिपोर्ट करें — बग और सुझाव दोनों का स्वागत है!",
-  "studio_beta_warning_open": "फिर भी खोलें"
+  "studio_beta_warning_open": "फिर भी खोलें",
+  "theme_signature_tooltip": "मेरे थीम हस्ताक्षर",
+  "theme_by_author": "{} द्वारा",
+  "theme_tile_edit_tooltip": "संपादित करें",
+  "theme_tile_export_tooltip": "निर्यात करें",
+  "theme_trust_title": "हस्ताक्षरकर्ता पर भरोसा करें?",
+  "theme_trust_body": "पैकेज का हस्ताक्षर वैध है, लेकिन यह पहचान अभी विश्वसनीय नहीं है। जिसने थीम साझा की है उसके साथ फिंगरप्रिंट की जाँच करें। हस्ताक्षर कुंजी की अखंडता और लेखकत्व की गारंटी देता है; फ़ाइलें Desky की सुरक्षा जाँच से भी गुजरेंगी।",
+  "theme_trust_confirm": "भरोसा करें और आयात करें",
+  "theme_import_already": "थीम पहले से इंस्टॉल थी।",
+  "theme_import_verified": "थीम \"{}\" सत्यापित हस्ताक्षर के साथ आयात की गई।",
+  "theme_import_failed": "थीम आयात करने में विफल: {}",
+  "theme_open_failed": "थीम खोलने में विफल: {}",
+  "theme_signature_body": "यह सार्वजनिक फिंगरप्रिंट साझा करें ताकि दूसरी इंस्टॉलेशन आपके पैकेज की उत्पत्ति जाँच सके। निजी कुंजी कभी इस डिवाइस से बाहर नहीं जाती।",
+  "theme_not_found": "इंस्टॉल की गई थीम नहीं मिली।",
+  "theme_export_ok": "थीम निर्यात हो गई।",
+  "theme_export_failed": "थीम निर्यात में विफल: {}"
 }

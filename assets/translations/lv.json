@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Rediģē vispārējo tipogrāfiju visiem ekrāniem",
   "studio_beta_warning_title": "Izstrādē esoša funkcija",
   "studio_beta_warning_body": "Theme Studio joprojām ir izstrādē un var nedarboties pareizi. Atradāt problēmu vai jums ir ieteikums? Ziņojiet vietnē https://github.com/huneyoliv/desky/issues — gan kļūdas, gan ieteikumi ir laipni gaidīti!",
-  "studio_beta_warning_open": "Atvērt tik un tā"
+  "studio_beta_warning_open": "Atvērt tik un tā",
+  "theme_signature_tooltip": "Manas motīvu parakstes",
+  "theme_by_author": "autor: {}",
+  "theme_tile_edit_tooltip": "Rediģēt",
+  "theme_tile_export_tooltip": "Eksportēt",
+  "theme_trust_title": "Uzticēties parakstītājam?",
+  "theme_trust_body": "Pakotnei ir derīga paraksts, bet šī identitāte vēl nav uzticama. Salīdziniet pirkstu nospiedumu ar personu, kas dalījās ar motīvu. Paraksts garantē atslēgas integritāti un autoru; faili izies arī Deskky drošības pārbaudi.",
+  "theme_trust_confirm": "Uzticēties un importēt",
+  "theme_import_already": "Motīvs jau bija instalēts.",
+  "theme_import_verified": "Motīvs \"{}\" importēts ar pārbaudītu parakstu.",
+  "theme_import_failed": "Kļūda importējot motīvu: {}",
+  "theme_open_failed": "Kļūda atverot motīvu: {}",
+  "theme_signature_body": "Kopīgojiet šo publisko pirkstu nospiedumu, lai cita instalācija varētu pārbaudīt jūsu pakotņu izcelsmi. Privātā atslēga nekad neatstāj šo ierīci.",
+  "theme_not_found": "Instalētais motīvs nav atrasts.",
+  "theme_export_ok": "Motīvs eksportēts.",
+  "theme_export_failed": "Kļūda eksportējot motīvu: {}"
 }

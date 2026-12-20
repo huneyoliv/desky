@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Tüm ekranların genel tipografisi düzenleniyor",
   "studio_beta_warning_title": "Geliştirilmekte olan özellik",
   "studio_beta_warning_body": "Theme Studio hâlâ geliştirme aşamasında ve doğru çalışmayabilir. Bir sorun mu buldunuz, öneriniz mi var? https://github.com/huneyoliv/desky/issues adresine bildirin — hem hatalar hem öneriler memnuniyetle karşılanır!",
-  "studio_beta_warning_open": "Yine de aç"
+  "studio_beta_warning_open": "Yine de aç",
+  "theme_signature_tooltip": "Tema imzalarım",
+  "theme_by_author": "{} tarafından",
+  "theme_tile_edit_tooltip": "Düzenle",
+  "theme_tile_export_tooltip": "Dışa aktar",
+  "theme_trust_title": "İmzalayana güvenilsin mi?",
+  "theme_trust_body": "Paketin imzası geçerli, ancak bu kimlik henüz güvenilir değil. Temayı paylaşan kişiyle parmak izini karşılaştırın. İmza, anahtarın bütünlüğünü ve sahipliğini garanti eder; dosyalar ayrıca Desky'nin güvenlik doğrulamasından geçer.",
+  "theme_trust_confirm": "Güven ve içe aktar",
+  "theme_import_already": "Tema zaten yüklüydü.",
+  "theme_import_verified": "\"{}\" teması doğrulanmış imzayla içe aktarıldı.",
+  "theme_import_failed": "Tema içe aktarma hatası: {}",
+  "theme_open_failed": "Tema açma hatası: {}",
+  "theme_signature_body": "Başka bir kurulumun paketlerinizin kaynağını doğrulayabilmesi için bu açık parmak izini paylaşın. Özel anahtar bu cihazdan asla çıkmaz.",
+  "theme_not_found": "Yüklü tema bulunamadı.",
+  "theme_export_ok": "Tema dışa aktarıldı.",
+  "theme_export_failed": "Tema dışa aktarma hatası: {}"
 }

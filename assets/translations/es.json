@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Editando la tipografía global de todas las pantallas",
   "studio_beta_warning_title": "Función en desarrollo",
   "studio_beta_warning_body": "El Theme Studio sigue en desarrollo y puede no funcionar correctamente. ¿Encontraste un problema o tienes una sugerencia? Repórtalo en https://github.com/huneyoliv/desky/issues — ¡bugs y sugerencias son bienvenidos!",
-  "studio_beta_warning_open": "Abrir de todos modos"
+  "studio_beta_warning_open": "Abrir de todos modos",
+  "theme_signature_tooltip": "Mis firmas de temas",
+  "theme_by_author": "por {}",
+  "theme_tile_edit_tooltip": "Editar",
+  "theme_tile_export_tooltip": "Exportar",
+  "theme_trust_title": "¿Confiar en el firmante?",
+  "theme_trust_body": "El paquete tiene una firma válida, pero esta identidad aún no es de confianza. Verifica el fingerprint con quien compartió el tema. La firma garantiza integridad y autoría de la clave; los archivos también pasarán por la validación de seguridad de Desky.",
+  "theme_trust_confirm": "Confiar e importar",
+  "theme_import_already": "El tema ya estaba instalado.",
+  "theme_import_verified": "Tema \"{}\" importado con firma verificada.",
+  "theme_import_failed": "Error al importar el tema: {}",
+  "theme_open_failed": "Error al abrir el tema: {}",
+  "theme_signature_body": "Comparte este fingerprint público para que otra instalación verifique el origen de tus paquetes. La clave privada nunca sale de este dispositivo.",
+  "theme_not_found": "Tema instalado no encontrado.",
+  "theme_export_ok": "Tema exportado con éxito.",
+  "theme_export_failed": "Error al exportar el tema: {}"
 }

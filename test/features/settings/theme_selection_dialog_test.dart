@@ -32,6 +32,17 @@ class _FakeTimerNotifier extends TimerNotifier {
   }
 }
 
+/// Carrega traduções sem tocar no rootBundle (que não responde em widget
+/// tests); o estado final é o mesmo do notifier real.
+class _FakeAppTranslationNotifier extends AppTranslationNotifier {
+  _FakeAppTranslationNotifier(super.ref);
+
+  @override
+  Future<void> loadLanguage(String code) async {
+    state = AppTranslation(languageCode: code);
+  }
+}
+
 void main() {
   for (final initialPalette in [
     DeskyThemePalette.daylightLilac,
@@ -166,10 +177,7 @@ void main() {
                       studiconId: 1,
                       jwtToken: 't')),
           ),
-          appTranslationProvider.overrideWith(
-            (ref) => AppTranslationNotifier(ref)
-              ..state = const AppTranslation(languageCode: 'pt'),
-          ),
+          appTranslationProvider.overrideWith((ref) => _FakeAppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt')),
           unreadNotificationCountProvider.overrideWith((ref) => 0),
           timerNotifierProvider.overrideWith(
             (ref) => _FakeTimerNotifier(const TimerState(isRunning: false)),

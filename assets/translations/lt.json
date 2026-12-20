@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Redaguojama bendra visų ekranų tipografija",
   "studio_beta_warning_title": "Vystoma funkcija",
   "studio_beta_warning_body": "Theme Studio vis dar vystomas ir gali veikti netinkamai. Radote problemą ar turite pasiūlymą? Praneškite adresu https://github.com/huneyoliv/desky/issues — priimami ir klaidos, ir pasiūlymai!",
-  "studio_beta_warning_open": "Vis tiek atidaryti"
+  "studio_beta_warning_open": "Vis tiek atidaryti",
+  "theme_signature_tooltip": "Mano temų parašai",
+  "theme_by_author": "autorius: {}",
+  "theme_tile_edit_tooltip": "Redaguoti",
+  "theme_tile_export_tooltip": "Eksportuoti",
+  "theme_trust_title": "Pasitikėti pasirašiusiuoju?",
+  "theme_trust_body": "Paketas turi galiojantį parašą, tačiau ši tapatybė dar nepatikima. Susiekite piršo atspaudą su asmeniu, pasidalinusiu tema. Parašas garantuoja rakto vientisumą ir autorių; failai taip pat pereis Desky saugos patikrinimą.",
+  "theme_trust_confirm": "Pasitikėti ir importuoti",
+  "theme_import_already": "Tema jau buvo įdiegta.",
+  "theme_import_verified": "Tema \"{}\" importuota su patikrintu parašu.",
+  "theme_import_failed": "Temos importavimo klaida: {}",
+  "theme_open_failed": "Temos atvėrimo klaida: {}",
+  "theme_signature_body": "Pasidalinkite šiuo viešuoju atspaudu, kad kita įrenginio instaliacija galėtų patikrinti jūsų paketų kilmę. Privatus raktas niekada nepalieka šio įrenginio.",
+  "theme_not_found": "Įdiegta tema nerasta.",
+  "theme_export_ok": "Tema eksportuota.",
+  "theme_export_failed": "Temos eksportavimo klaida: {}"
 }

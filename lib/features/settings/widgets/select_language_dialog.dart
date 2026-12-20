@@ -20,7 +20,7 @@ class LanguageOption {
   });
 }
 
-class SelectLanguageDialog extends ConsumerWidget {
+class SelectLanguageDialog extends ConsumerStatefulWidget {
   const SelectLanguageDialog({super.key});
 
   static const List<LanguageOption> supportedLanguages = [
@@ -41,7 +41,18 @@ class SelectLanguageDialog extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SelectLanguageDialog> createState() =>
+      _SelectLanguageDialogState();
+}
+
+class _SelectLanguageDialogState extends ConsumerState<SelectLanguageDialog> {
+  /// Guards the async tap: a fast double-tap used to run the handler twice,
+  /// and the second [Navigator.pop] closed the screen BEHIND the dialog,
+  /// leaving the window black (issue report, 1.3.0 follow-up).
+  bool _applyingLanguage = false;
+
+  @override
+  Widget build(BuildContext context) {
     final settingsState = ref.watch(settingsNotifierProvider);
     final t = ref.watch(appTranslationProvider);
     final currentLang = settingsState.selectedLanguage;
@@ -60,10 +71,10 @@ class SelectLanguageDialog extends ConsumerWidget {
         width: 380,
         child: ListView.separated(
           shrinkWrap: true,
-          itemCount: supportedLanguages.length,
+          itemCount: SelectLanguageDialog.supportedLanguages.length,
           separatorBuilder: (_, __) => Divider(color: context.appBorder, height: 1),
           itemBuilder: (context, index) {
-            final lang = supportedLanguages[index];
+            final lang = SelectLanguageDialog.supportedLanguages[index];
             final isSelected = lang.code == currentLang;
 
             return ListTile(
@@ -82,12 +93,7 @@ class SelectLanguageDialog extends ConsumerWidget {
               trailing: isSelected
                   ? Icon(Icons.check_circle, color: context.appPrimary, size: 20)
                   : null,
-              onTap: () async {
-                final nav = Navigator.of(context);
-                await ref.read(settingsNotifierProvider.notifier).selectLanguage(lang.code);
-                await ref.read(appTranslationProvider.notifier).loadLanguage(lang.code);
-                nav.pop();
-              },
+              onTap: () => _applyLanguage(context, lang),
             );
           },
         ),
@@ -99,5 +105,22 @@ class SelectLanguageDialog extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _applyLanguage(BuildContext context, LanguageOption lang) async {
+    if (_applyingLanguage) return;
+    _applyingLanguage = true;
+    final nav = Navigator.of(context);
+    try {
+      await ref.read(settingsNotifierProvider.notifier).selectLanguage(lang.code);
+      await ref.read(appTranslationProvider.notifier).loadLanguage(lang.code);
+    } catch (_) {
+      // Let the user retry from the still-open dialog instead of popping
+      // into a half-applied state.
+      if (mounted) setState(() => _applyingLanguage = false);
+      return;
+    }
+    if (!mounted) return;
+    if (nav.canPop()) nav.pop();
   }
 }

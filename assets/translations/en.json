@@ -3569,5 +3569,20 @@
     "studio_scope_typography_global":  "Editing the global typography for all screens",
     "studio_beta_warning_title":  "Feature under development",
     "studio_beta_warning_body":  "The Theme Studio is still under development and may not work correctly yet. Found a problem or have a suggestion? Report it at https://github.com/huneyoliv/desky/issues — both bugs and suggestions are welcome!",
-    "studio_beta_warning_open":  "Open anyway"
+    "studio_beta_warning_open":  "Open anyway",
+    "theme_signature_tooltip":  "My theme signatures",
+    "theme_by_author":  "by {}",
+    "theme_tile_edit_tooltip":  "Edit",
+    "theme_tile_export_tooltip":  "Export",
+    "theme_trust_title":  "Trust the signer?",
+    "theme_trust_body":  "The package has a valid signature, but this identity is not trusted yet. Check the fingerprint with whoever shared the theme. The signature guarantees integrity and authorship of the key; the files will also go through Desky's security validation.",
+    "theme_trust_confirm":  "Trust and import",
+    "theme_import_already":  "Theme was already installed.",
+    "theme_import_verified":  "Theme \"{}\" imported with a verified signature.",
+    "theme_import_failed":  "Failed to import theme: {}",
+    "theme_signature_body":  "Share this public fingerprint so another installation can verify the origin of your packages. The private key never leaves this device.",
+    "theme_not_found":  "Installed theme not found.",
+    "theme_open_failed":  "Failed to open theme: {}",
+    "theme_export_ok":  "Theme exported successfully.",
+    "theme_export_failed":  "Failed to export theme: {}"
 }

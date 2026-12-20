@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Muokataan kaikkien näkymien yleistä typografiaa",
   "studio_beta_warning_title": "Kehityksen alla oleva ominaisuus",
   "studio_beta_warning_body": "Theme Studio on vielä kehityksen alla eikä välttämättä toimi oikein. Löysitkö ongelman tai onko sinulla ehdotus? Ilmoita osoitteessa https://github.com/huneyoliv/desky/issues — sekä virheet että ehdotukset ovat tervetulleita!",
-  "studio_beta_warning_open": "Avaa silti"
+  "studio_beta_warning_open": "Avaa silti",
+  "theme_signature_tooltip": "Teema-allekirjoitukseni",
+  "theme_by_author": "tekijä: {}",
+  "theme_tile_edit_tooltip": "Muokkaa",
+  "theme_tile_export_tooltip": "Vie",
+  "theme_trust_title": "Luotetaanko allekirjoittajaan?",
+  "theme_trust_body": "Paketilla on kelvollinen allekirjoitus, mutta tätä identiteettiä ei vielä luoteta. Vertaa sormenjälkeä teeman janneen henkilön kanssa. Allekirjoitus takaa avaimen eheyden ja tekijän; tiedostot läpäisevät myös Deskyn turvatarkistuksen.",
+  "theme_trust_confirm": "Luota ja tuo",
+  "theme_import_already": "Teema oli jo asennettu.",
+  "theme_import_verified": "Teema \"{}\" tuotu vahvistetulla allekirjoituksella.",
+  "theme_import_failed": "Teeman tuonti epäonnistui: {}",
+  "theme_open_failed": "Teeman avaaminen epäonnistui: {}",
+  "theme_signature_body": "Jaa tämä julkinen sormenjälki, jotta toinen asennus voi varmistaa pakettiesi alkuperän. Yksityinen avain ei koskaan lähde tästä laitteesta.",
+  "theme_not_found": "Asennettua teemaa ei löytynyt.",
+  "theme_export_ok": "Teema viety.",
+  "theme_export_failed": "Teeman viennin virhe: {}"
 }

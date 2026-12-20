@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "正在編輯所有畫面的全域字型排版",
   "studio_beta_warning_title": "開發中的功能",
   "studio_beta_warning_body": "Theme Studio 仍在開發中，可能無法正常運作。遇到問題或有建議？請在 https://github.com/huneyoliv/desky/issues 回報——Bug 與建議都歡迎！",
-  "studio_beta_warning_open": "仍要開啟"
+  "studio_beta_warning_open": "仍要開啟",
+  "theme_signature_tooltip": "我的主題簽章",
+  "theme_by_author": "作者：{}",
+  "theme_tile_edit_tooltip": "編輯",
+  "theme_tile_export_tooltip": "匯出",
+  "theme_trust_title": "信任簽署者？",
+  "theme_trust_body": "套件的簽章有效，但此身分尚未受信任。請與分享主題的人核對指紋。簽章保證金鑰的完整性與來源；檔案也會通過 Desky 的安全驗證。",
+  "theme_trust_confirm": "信任並匯入",
+  "theme_import_already": "主題已安裝。",
+  "theme_import_verified": "主題「{}」已透過簽章驗證匯入。",
+  "theme_import_failed": "匯入主題失敗：{}",
+  "theme_open_failed": "開啟主題失敗：{}",
+  "theme_signature_body": "分享此公開指紋，其他安裝即可核對你套件的來源。私密金鑰絕不會離開此裝置。",
+  "theme_not_found": "找不到已安裝的主題。",
+  "theme_export_ok": "主題匯出成功。",
+  "theme_export_failed": "匯出主題失敗：{}"
 }

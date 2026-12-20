@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Globale typografie van alle schermen bewerken",
   "studio_beta_warning_title": "Functie in ontwikkeling",
   "studio_beta_warning_body": "De Theme Studio is nog in ontwikkeling en werkt mogelijk niet correct. Probleem gevonden of een suggestie? Meld het op https://github.com/huneyoliv/desky/issues — zowel bugs als suggesties zijn welkom!",
-  "studio_beta_warning_open": "Toch openen"
+  "studio_beta_warning_open": "Toch openen",
+  "theme_signature_tooltip": "Mijn themahandtekeningen",
+  "theme_by_author": "door {}",
+  "theme_tile_edit_tooltip": "Bewerken",
+  "theme_tile_export_tooltip": "Exporteren",
+  "theme_trust_title": "De ondertekenaar vertrouwen?",
+  "theme_trust_body": "Het pakket heeft een geldige handtekening, maar deze identiteit is nog niet vertrouwd. Controleer de vingerafdruk met degene die het thema deelde. De handtekening garandeert integriteit en herkomst van de sleutel; de bestanden gaan ook door Deskys beveiligingscontrole.",
+  "theme_trust_confirm": "Vertrouwen en importeren",
+  "theme_import_already": "Thema was al geïnstalleerd.",
+  "theme_import_verified": "Thema \"{}\" geïmporteerd met geverifieerde handtekening.",
+  "theme_import_failed": "Fout bij importeren van thema: {}",
+  "theme_open_failed": "Fout bij openen van thema: {}",
+  "theme_signature_body": "Deel deze openbare vingerafdruk zodat een andere installatie de herkomst van je pakketten kan controleren. De privésleutel verlaat dit apparaat nooit.",
+  "theme_not_found": "Geïnstalleerd thema niet gevonden.",
+  "theme_export_ok": "Thema geëxporteerd.",
+  "theme_export_failed": "Fout bij exporteren van thema: {}"
 }

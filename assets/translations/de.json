@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Globale Typografie aller Ansichten bearbeiten",
   "studio_beta_warning_title": "Funktion in Entwicklung",
   "studio_beta_warning_body": "Das Theme Studio befindet sich noch in der Entwicklung und funktioniert möglicherweise nicht korrekt. Problem gefunden oder Vorschlag? Melde es unter https://github.com/huneyoliv/desky/issues — Bugs und Vorschläge sind willkommen!",
-  "studio_beta_warning_open": "Trotzdem öffnen"
+  "studio_beta_warning_open": "Trotzdem öffnen",
+  "theme_signature_tooltip": "Meine Themensignaturen",
+  "theme_by_author": "von {}",
+  "theme_tile_edit_tooltip": "Bearbeiten",
+  "theme_tile_export_tooltip": "Exportieren",
+  "theme_trust_title": "Dem Signer vertrauen?",
+  "theme_trust_body": "Das Paket hat eine gültige Signatur, aber diese Identität ist noch nicht vertrauenswürdig. Prüfe den Fingerabdruck mit der Person, die das Thema geteilt hat. Die Signatur garantiert Integrität und Urheberschaft des Schlüssels; die Dateien durchlaufen zusätzlich Deskys Sicherheitsprüfung.",
+  "theme_trust_confirm": "Vertrauen und importieren",
+  "theme_import_already": "Thema war bereits installiert.",
+  "theme_import_verified": "Thema \"{}\" mit verifizierter Signatur importiert.",
+  "theme_import_failed": "Fehler beim Importieren des Themas: {}",
+  "theme_open_failed": "Fehler beim Öffnen des Themas: {}",
+  "theme_signature_body": "Teile diesen öffentlichen Fingerabdruck, damit eine andere Installation die Herkunft deiner Pakete prüfen kann. Der private Schlüssel verlässt dieses Gerät nie.",
+  "theme_not_found": "Installiertes Thema nicht gefunden.",
+  "theme_export_ok": "Thema erfolgreich exportiert.",
+  "theme_export_failed": "Fehler beim Exportieren des Themas: {}"
 }

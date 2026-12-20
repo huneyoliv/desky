@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "全画面の共通タイポグラフィを編集中",
   "studio_beta_warning_title": "開発中の機能",
   "studio_beta_warning_body": "Theme Studio はまだ開発中のため、正しく動作しない場合があります。問題やご提案があれば https://github.com/huneyoliv/desky/issues までお知らせください。バグも提案も歓迎します！",
-  "studio_beta_warning_open": "それでも開く"
+  "studio_beta_warning_open": "それでも開く",
+  "theme_signature_tooltip": "テーマの署名",
+  "theme_by_author": "{} 作",
+  "theme_tile_edit_tooltip": "編集",
+  "theme_tile_export_tooltip": "エクスポート",
+  "theme_trust_title": "署名者を信頼しますか？",
+  "theme_trust_body": "パッケージの署名は有効ですが、この ID はまだ信頼されていません。テーマを共有した人とフィンガープリントを照合してください。署名は鍵の完全性と作成者を保証し、ファイルは Desky のセキュリティ検証も受けます。",
+  "theme_trust_confirm": "信頼してインポート",
+  "theme_import_already": "テーマは既にインストールされています。",
+  "theme_import_verified": "テーマ「{}」を検証済みの署名でインポートしました。",
+  "theme_import_failed": "テーマのインポートに失敗しました: {}",
+  "theme_open_failed": "テーマを開けませんでした: {}",
+  "theme_signature_body": "この公開フィンガープリントを共有すると、他のインストール環境がパッケージの出所を確認できます。秘密鍵がこの端末の外に出ることはありません。",
+  "theme_not_found": "インストール済みのテーマが見つかりません。",
+  "theme_export_ok": "テーマをエクスポートしました。",
+  "theme_export_failed": "テーマのエクスポートに失敗しました: {}"
 }

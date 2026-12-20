@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Muudan kõigi ekraanide üldist tipograafiat",
   "studio_beta_warning_title": "Arenduses olev funktsioon",
   "studio_beta_warning_body": "Theme Studio on veel arenduses ja ei pruagi korralikult töötada. Leidsid probleemi või sul on soovitus? Teata aadressil https://github.com/huneyoliv/desky/issues — nii vead kui soovitused on teretulnud!",
-  "studio_beta_warning_open": "Ava siiski"
+  "studio_beta_warning_open": "Ava siiski",
+  "theme_signature_tooltip": "Minu teemaallkirjad",
+  "theme_by_author": "autor: {}",
+  "theme_tile_edit_tooltip": "Muuda",
+  "theme_tile_export_tooltip": "Ekspordi",
+  "theme_trust_title": "Usaldada allakirjutajat?",
+  "theme_trust_body": "Paketti allkiri on kehtiv, kuid see identiteet ei ole veel usaldatav. Võrdle sõrmejälge teema jaganud isikuga. Allkiri garanteerib võtme terviklikkuse ja autorsuse; failid läbivad ka Deskky turvakontrolli.",
+  "theme_trust_confirm": "Usalda ja impordi",
+  "theme_import_already": "Teema oli juba paigaldatud.",
+  "theme_import_verified": "Teema \"{}\" imporditud kontrollitud allkirjaga.",
+  "theme_import_failed": "Teema importimise viga: {}",
+  "theme_open_failed": "Teema avamise viga: {}",
+  "theme_signature_body": "Jaga seda avalikku sõrmejälge, et teine paigaldus saaks kontrollida sinu pakettide päritolu. Privaatvõti ei lahku kunagi sellest seadmest.",
+  "theme_not_found": "Paigaldatud teemat ei leitud.",
+  "theme_export_ok": "Teema eksporditud.",
+  "theme_export_failed": "Teema eksportimise viga: {}"
 }

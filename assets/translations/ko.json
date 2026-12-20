@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "모든 화면의 공통 타이포그래피 편집 중",
   "studio_beta_warning_title": "개발 중인 기능",
   "studio_beta_warning_body": "Theme Studio는 아직 개발 중이므로 올바르게 작동하지 않을 수 있습니다. 문제를 발견했거나 제안이 있으면 https://github.com/huneyoliv/desky/issues 에 알려주세요. 버그와 제안 모두 환영합니다!",
-  "studio_beta_warning_open": "그래도 열기"
+  "studio_beta_warning_open": "그래도 열기",
+  "theme_signature_tooltip": "내 테마 서명",
+  "theme_by_author": "{} 님",
+  "theme_tile_edit_tooltip": "편집",
+  "theme_tile_export_tooltip": "내보내기",
+  "theme_trust_title": "서명자를 신뢰하시겠습니까?",
+  "theme_trust_body": "패키지의 서명은 유효하지만 이 신원은 아직 신뢰되지 않습니다. 테마를 공유한 사람과 지문을 대조하세요. 서명은 키의 무결성과 작성자를 보장하며, 파일은 Desky의 보안 검증도 거칩니다.",
+  "theme_trust_confirm": "신뢰하고 가져오기",
+  "theme_import_already": "테마가 이미 설치되어 있습니다.",
+  "theme_import_verified": "테마 \"{}\"을(를) 검증된 서명으로 가져왔습니다.",
+  "theme_import_failed": "테마 가져오기 실패: {}",
+  "theme_open_failed": "테마 열기 실패: {}",
+  "theme_signature_body": "이 공개 지문을 공유하면 다른 설치 환경이 패키지의 출처를 확인할 수 있습니다. 개인 키는 이 기기를 절대 벗어나지 않습니다.",
+  "theme_not_found": "설치된 테마를 찾을 수 없습니다.",
+  "theme_export_ok": "테마를 내보냈습니다.",
+  "theme_export_failed": "테마 내보내기 실패: {}"
 }

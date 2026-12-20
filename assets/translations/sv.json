@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Redigerar global typografi för alla skärmar",
   "studio_beta_warning_title": "Funktion under utveckling",
   "studio_beta_warning_body": "Theme Studio är fortfarande under utveckling och fungerar kanske inte korrekt. Hittat ett problem eller har ett förslag? Rapportera det på https://github.com/huneyoliv/desky/issues — både buggar och förslag är välkomna!",
-  "studio_beta_warning_open": "Öppna ändå"
+  "studio_beta_warning_open": "Öppna ändå",
+  "theme_signature_tooltip": "Mina temasignaturer",
+  "theme_by_author": "av {}",
+  "theme_tile_edit_tooltip": "Redigera",
+  "theme_tile_export_tooltip": "Exportera",
+  "theme_trust_title": "Lita på undertecknaren?",
+  "theme_trust_body": "Paketet har en giltig signatur, men den här identiteten är ännu inte betrodd. Jämför fingeravtrycket med den som delade temat. Signaturen garanterar integritet och upphov till nyckeln; filerna går även igenom Deskys säkerhetskontroll.",
+  "theme_trust_confirm": "Lita på och importera",
+  "theme_import_already": "Temat var redan installerat.",
+  "theme_import_verified": "Tema \"{}\" importerat med verifierad signatur.",
+  "theme_import_failed": "Misslyckades att importera tema: {}",
+  "theme_open_failed": "Misslyckades att öppna tema: {}",
+  "theme_signature_body": "Dela detta publika fingeravtryck så att en annan installation kan kontrollera ursprunget till dina paket. Den privata nyckeln lämnar aldrig den här enheten.",
+  "theme_not_found": "Installerat tema hittades inte.",
+  "theme_export_ok": "Tema exporterat.",
+  "theme_export_failed": "Misslyckades att exportera tema: {}"
 }

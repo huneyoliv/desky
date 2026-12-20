@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Redigerer den globale typografi for alle skærme",
   "studio_beta_warning_title": "Funktion under udvikling",
   "studio_beta_warning_body": "Theme Studio er stadig under udvikling og fungerer muligvis ikke korrekt. Har du fundet et problem eller har du et forslag? Rapportér det på https://github.com/huneyoliv/desky/issues — både fejl og forslag er velkomne!",
-  "studio_beta_warning_open": "Åbn alligevel"
+  "studio_beta_warning_open": "Åbn alligevel",
+  "theme_signature_tooltip": "Mine temasignaturer",
+  "theme_by_author": "af {}",
+  "theme_tile_edit_tooltip": "Redigér",
+  "theme_tile_export_tooltip": "Eksportér",
+  "theme_trust_title": "Stol på underskriveren?",
+  "theme_trust_body": "Pakken har en gyldig signatur, men denne identitet er endnu ikke betroet. Sammenlign fingerprintet med den, der delte temaet. Signaturen garanterer integritet og ophav til nøglen; filerne gennemgår også Deskys sikkerhedskontrol.",
+  "theme_trust_confirm": "Stol på og importér",
+  "theme_import_already": "Temaet var allerede installeret.",
+  "theme_import_verified": "Tema \"{}\" importeret med verificeret signatur.",
+  "theme_import_failed": "Fejl under import af tema: {}",
+  "theme_open_failed": "Fejl under åbning af tema: {}",
+  "theme_signature_body": "Del dette offentlige fingerprint, så en anden installation kan kontrollere oprindelsen af dine pakker. Den private nøgle forlader aldrig denne enhed.",
+  "theme_not_found": "Installeret tema blev ikke fundet.",
+  "theme_export_ok": "Tema eksporteret.",
+  "theme_export_failed": "Fejl under eksport af tema: {}"
 }

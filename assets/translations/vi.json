@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Đang chỉnh sửa kiểu chữ chung của mọi màn hình",
   "studio_beta_warning_title": "Tính năng đang phát triển",
   "studio_beta_warning_body": "Theme Studio vẫn đang được phát triển và có thể chưa hoạt động chính xác. Gặp vấn đề hoặc có góp ý? Hãy báo cáo tại https://github.com/huneyoliv/desky/issues — cả lỗi lẫn góp ý đều được chào đón!",
-  "studio_beta_warning_open": "Vẫn mở"
+  "studio_beta_warning_open": "Vẫn mở",
+  "theme_signature_tooltip": "Chữ ký chủ đề của tôi",
+  "theme_by_author": "bởi {}",
+  "theme_tile_edit_tooltip": "Chỉnh sửa",
+  "theme_tile_export_tooltip": "Xuất",
+  "theme_trust_title": "Tin người ký?",
+  "theme_trust_body": "Gói có chữ ký hợp lệ nhưng danh tính này chưa được tin tưởng. Hãy đối chiếu dấu vân tay với người đã chia sẻ chủ đề. Chữ ký đảm bảo tính toàn vẹn và nguồn gốc của khóa; các tệp cũng sẽ qua kiểm tra bảo mật của Desky.",
+  "theme_trust_confirm": "Tin tưởng và nhập",
+  "theme_import_already": "Chủ đề đã được cài đặt.",
+  "theme_import_verified": "Đã nhập chủ đề \"{}\" với chữ ký đã xác minh.",
+  "theme_import_failed": "Lỗi khi nhập chủ đề: {}",
+  "theme_open_failed": "Lỗi khi mở chủ đề: {}",
+  "theme_signature_body": "Hãy chia sẻ dấu vân tay công khai này để bản cài đặt khác kiểm chứng nguồn gốc các gói của bạn. Khóa riêng không bao giờ rời khỏi thiết bị này.",
+  "theme_not_found": "Không tìm thấy chủ đề đã cài đặt.",
+  "theme_export_ok": "Đã xuất chủ đề.",
+  "theme_export_failed": "Lỗi khi xuất chủ đề: {}"
 }

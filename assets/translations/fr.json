@@ -3441,5 +3441,20 @@
   "studio_scope_typography_global": "Modification de la typographie globale de tous les écrans",
   "studio_beta_warning_title": "Fonctionnalité en développement",
   "studio_beta_warning_body": "Le Theme Studio est encore en développement et peut ne pas fonctionner correctement. Un problème ou une suggestion ? Signalez-le sur https://github.com/huneyoliv/desky/issues — bugs et suggestions sont les bienvenus !",
-  "studio_beta_warning_open": "Ouvrir quand même"
+  "studio_beta_warning_open": "Ouvrir quand même",
+  "theme_signature_tooltip": "Mes signatures de thèmes",
+  "theme_by_author": "par {}",
+  "theme_tile_edit_tooltip": "Modifier",
+  "theme_tile_export_tooltip": "Exporter",
+  "theme_trust_title": "Faire confiance au signataire ?",
+  "theme_trust_body": "Le paquet a une signature valide, mais cette identité n'est pas encore fiable. Vérifiez l'empreinte avec la personne qui a partagé le thème. La signature garantit l'intégrité et l'auteur de la clé ; les fichiers passeront aussi par la validation de sécurité de Desky.",
+  "theme_trust_confirm": "Faire confiance et importer",
+  "theme_import_already": "Le thème était déjà installé.",
+  "theme_import_verified": "Thème \"{}\" importé avec signature vérifiée.",
+  "theme_import_failed": "Échec de l'importation du thème : {}",
+  "theme_open_failed": "Échec de l'ouverture du thème : {}",
+  "theme_signature_body": "Partagez cette empreinte publique pour qu'une autre installation vérifie l'origine de vos paquets. La clé privée ne quitte jamais cet appareil.",
+  "theme_not_found": "Thème installé introuvable.",
+  "theme_export_ok": "Thème exporté avec succès.",
+  "theme_export_failed": "Échec de l'exportation du thème : {}"
 }
