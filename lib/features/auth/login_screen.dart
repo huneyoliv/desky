@@ -405,6 +405,7 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
       'ja' => '日本語',
       'zh_hans' || 'zh-cn' => '简体中文',
       'zh_hant' || 'zh-tw' => '繁體中文',
+      'tr' => 'Türkçe',
       _ => langCode.toUpperCase(),
     };
 

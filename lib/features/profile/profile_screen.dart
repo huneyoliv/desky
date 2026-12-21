@@ -643,6 +643,7 @@ class ProfileScreen extends ConsumerWidget {
                 'ja' => '日本語 (Japanese)',
                 'zh_hans' => '简体中文',
                 'zh_hant' => '繁體中文',
+                'tr' => 'Türkçe',
                 _ => langCode,
               };
 

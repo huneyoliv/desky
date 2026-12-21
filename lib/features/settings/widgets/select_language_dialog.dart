@@ -31,6 +31,9 @@ class SelectLanguageDialog extends ConsumerStatefulWidget {
     LanguageOption(code: 'ja', nameKey: 'lang_ja_name', name: 'Japonês', nativeName: '日本語', flag: '🇯🇵'),
     LanguageOption(code: 'zh_hans', nameKey: 'lang_zh_hans_name', name: 'Chinês Simplificado', nativeName: '简体中文', flag: '🇨🇳'),
     LanguageOption(code: 'zh_hant', nameKey: 'lang_zh_hant_name', name: 'Chinês Tradicional', nativeName: '繁體中文', flag: '🇹🇼'),
+    // Turkish was the most requested interface language (Store review,
+    // issue #5 follow-up): the tr.json locale ships complete translations.
+    LanguageOption(code: 'tr', nameKey: 'lang_tr_name', name: 'Türkçe', nativeName: 'Türkçe', flag: '🇹🇷'),
   ];
 
   static Future<void> show(BuildContext context) {

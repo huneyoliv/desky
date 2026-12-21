@@ -8196,6 +8196,15 @@ class AppTranslation {
       'zh-cn': '西班牙语',
       'zh-tw': '西班牙語',
     },
+    'lang_tr_name': {
+      'pt': 'Turco',
+      'en': 'Turkish',
+      'es': 'Turco',
+      'ko': '터키어',
+      'ja': 'トルコ語',
+      'zh-cn': '土耳其语',
+      'zh-tw': '土耳其語',
+    },
     'lang_ko_name': {
       'pt': 'Coreano',
       'en': 'Korean',

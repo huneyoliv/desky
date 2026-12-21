@@ -79,4 +79,60 @@ void main() {
     expect(find.byType(ElevatedButton), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Turkish is offered and persists as the selected language', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      SettingsRepository.keyThemePreset: 'amoled_lilac',
+    });
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          appTranslationProvider.overrideWith(
+            (ref) => _FakeAppTranslationNotifier(ref)
+              ..state = const AppTranslation(languageCode: 'pt'),
+          ),
+        ],
+        child: Consumer(
+          builder: (context, ref, _) => MaterialApp(
+            theme: AppTheme.buildTheme(ref.watch(themeNotifierProvider)),
+            home: Scaffold(
+              body: Center(
+                child: Builder(
+                  builder: (context) => ElevatedButton(
+                    onPressed: () => SelectLanguageDialog.show(context),
+                    child: const Text('Abrir idiomas'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Abrir idiomas'));
+    await tester.pumpAndSettle();
+
+    // Turkish is the last entry: bring it into view first.
+    await tester.dragUntilVisible(
+      find.text('Türkçe'),
+      find.byType(ListView),
+      const Offset(0, -120),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Türkçe'), findsWidgets);
+
+    await tester.tap(find.text('Türkçe'));
+    await tester.pumpAndSettle();
+
+    expect(prefs.getString(SettingsRepository.keyLanguage), 'tr');
+    expect(find.byType(SelectLanguageDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
