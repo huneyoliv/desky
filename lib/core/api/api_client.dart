@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import '../constants/api_constants.dart';
+import '../network/trusted_roots.dart';
 import 'auth_interceptor.dart';
 import '../storage/secure_storage.dart';
 
@@ -19,6 +21,12 @@ class ApiClient {
               ),
             ) {
     if (customDio == null) {
+      // Trust the platform roots plus the bundled Amazon anchors: Dart's TLS
+      // stack on Windows does not trigger the OS lazy root download, so the
+      // API chain can fail with "unable to get local issuer certificate".
+      dio.httpClientAdapter = IOHttpClientAdapter(
+        createHttpClient: createApiHttpClient,
+      );
       dio.interceptors.add(AuthInterceptor(storage ?? appSecureStorage));
       dio.interceptors.add(
         LogInterceptor(

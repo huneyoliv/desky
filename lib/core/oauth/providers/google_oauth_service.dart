@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import '../../config/env_config.dart';
+import '../../network/trusted_roots.dart';
 import '../oauth_desktop_service.dart';
 import '../oauth_exception.dart';
 import '../oauth_pkce.dart';
@@ -17,9 +19,20 @@ class GoogleOAuthService {
     OAuthDesktopService? desktopService,
     String? clientId,
     this.clientSecret,
-  })  : _dio = dio ?? Dio(),
+  })  : _dio = dio ?? _createDio(),
         _desktopService = desktopService ?? OAuthDesktopService(),
         clientId = clientId ?? '';
+
+  static Dio _createDio() {
+    final dio = Dio();
+    // Keep the platform roots and add the bundled Amazon anchors, the same
+    // trust store the API client uses, so the token exchange survives a
+    // Windows store that has not fetched its roots yet (trusted_roots.dart).
+    dio.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: createApiHttpClient,
+    );
+    return dio;
+  }
 
   String get effectiveClientId =>
       clientId.isNotEmpty ? clientId : EnvConfig.googleClientId;

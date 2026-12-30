@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:desky/core/oauth/oauth_exception.dart';
 import 'package:desky/core/oauth/oauth_user_info.dart';
@@ -13,11 +16,19 @@ class MockAuthRepository extends AuthRepository {
   bool shouldFail = false;
   bool shouldRequireSignUp = false;
   bool userExists = true;
+  bool failUsernameCheck = false;
   String? checkedUsername;
 
   @override
   Future<bool> checkUsernameExists(String username) async {
     checkedUsername = username;
+    if (failUsernameCheck) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/user/exist-username'),
+        type: DioExceptionType.connectionError,
+        error: const HandshakeException('unable to get local issuer certificate'),
+      );
+    }
     return userExists;
   }
 
@@ -84,6 +95,22 @@ class MockAuthRepository extends AuthRepository {
       email: email,
       studiconId: 19,
       jwtToken: 'jwt_mock_signup_456',
+    );
+  }
+}
+
+class _TlsFailingAuthRepository extends AuthRepository {
+  @override
+  Future<UserModel> signInWithEmail({
+    required String email,
+    required String password,
+    String language = 'pt',
+  }) async {
+    throw DioException(
+      requestOptions: RequestOptions(path: '/user/sign-in-jwt'),
+      type: DioExceptionType.unknown,
+      error: const HandshakeException(
+          'Handshake error in client (OS Error: unable to get local issuer certificate)'),
     );
   }
 }
@@ -189,6 +216,43 @@ void main() {
       expect(capturedInfo, isNotNull);
       expect(capturedInfo?.email, equals('user@gmail.com'));
       expect(capturedInfo?.name, equals('Google User'));
+    });
+
+    test('signInWithEmail reports a friendly TLS error instead of a raw DioException dump', () async {
+      final repo = _TlsFailingAuthRepository();
+      final n = AuthNotifier(repo, googleOAuthService: mockGoogle);
+
+      await n.signInWithEmail(email: 'user@example.com', password: 'secret');
+
+      expect(n.state.isAuthenticated, isFalse);
+      expect(n.state.isLoading, isFalse);
+      expect(n.state.errorMessage, isNotNull);
+      expect(n.state.errorMessage, isNot(contains('DioException')));
+      expect(n.state.errorMessage, isNot(contains('HandshakeException')));
+      // Fallback locale is Portuguese when no translation is loaded in tests.
+      expect(n.state.errorMessage, contains('conexão segura'));
+    });
+
+    test('signInWithGoogle surfaces an error instead of Account Not Found when the check fails (issue #34)', () async {
+      mockRepo.failUsernameCheck = true;
+      OAuthUserInfo? capturedInfo;
+      var dialogCalled = false;
+
+      await notifier.signInWithGoogle(
+        onSignUpRequired: (info) {
+          dialogCalled = true;
+          capturedInfo = info;
+        },
+      );
+
+      expect(dialogCalled, isFalse,
+          reason: 'a failed existence check must not open the account-not-found dialog');
+      expect(capturedInfo, isNull);
+      expect(notifier.state.isAuthenticated, isFalse);
+      expect(notifier.state.isLoading, isFalse);
+      expect(notifier.state.errorMessage, isNotNull);
+      expect(notifier.state.errorMessage, contains('conexão segura'));
+      expect(mockRepo.lastSocialLogin, isNull);
     });
 
     test('signInWithGoogle checks account existence and calls onSignUpRequired when account does not exist', () async {

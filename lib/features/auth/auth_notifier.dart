@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/oauth/oauth_exception.dart';
@@ -52,12 +53,23 @@ class AuthNotifier extends StateNotifier<AuthState> {
   })  : _googleOAuthService = googleOAuthService ?? GoogleOAuthService(),
         super(const AuthState());
 
+  bool _isTlsHandshakeFailure(Object? error) {
+    if (error is HandshakeException || error is TlsException) return true;
+    final text = error?.toString() ?? '';
+    return text.contains('HandshakeException') ||
+        text.contains('CERTIFICATE_VERIFY_FAILED') ||
+        text.contains('unable to get local issuer certificate');
+  }
+
   String _formatError(dynamic e) {
     if (e is DioException) {
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout ||
           e.type == DioExceptionType.sendTimeout) {
         return trMsg('net_timeout', fallback: 'Tempo limite de conexão esgotado. Verifique sua internet.');
+      }
+      if (_isTlsHandshakeFailure(e.error) || _isTlsHandshakeFailure(e)) {
+        return trMsg('net_tls_error', fallback: 'Não foi possível estabelecer uma conexão segura com o servidor. Verifique a data e a hora do seu computador e as atualizações de certificados do Windows e tente novamente.');
       }
       if (e.type == DioExceptionType.connectionError) {
         return trMsg('net_server_unreachable', fallback: 'Falha de conexão com o servidor da TGC Lab / YPT.');

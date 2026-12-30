@@ -257,7 +257,14 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         }
       });
       if (success) {
-        Navigator.of(context).pop();
+        // The picked region must become the device's saved country too: the
+        // study-day boundary and the splash timezone are read from it, and a
+        // device staying on Brazil flipped the day at 5 AM BRT (11 AM in
+        // Turkey) regardless of the country registered on the server.
+        await ref
+            .read(settingsRepositoryProvider)
+            .saveCountry(_selectedCountry!);
+        if (mounted) Navigator.of(context).pop();
       }
     }
   }

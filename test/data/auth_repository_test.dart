@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -760,6 +762,55 @@ void main() {
       expect(exists, isFalse);
     });
 
+    test('checkUsernameExists propagates TLS/network failures instead of returning false', () async {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            return handler.reject(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.connectionError,
+                error: const HandshakeException('unable to get local issuer certificate'),
+              ),
+            );
+          },
+        ),
+      );
+
+      final repo = AuthRepository(apiClient: ApiClient(customDio: dio), storage: mockStorage);
+      await expectLater(
+        repo.checkUsernameExists('g105942101025713079965'),
+        throwsA(isA<DioException>()),
+      );
+    });
+
+    test('checkUsernameExists throws ApiException when response has no s flag', () async {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.path.contains(ApiConstants.existUsername)) {
+              return handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {'c': '999'},
+                ),
+              );
+            }
+            return handler.next(options);
+          },
+        ),
+      );
+
+      final repo = AuthRepository(apiClient: ApiClient(customDio: dio), storage: mockStorage);
+      await expectLater(
+        repo.checkUsernameExists('g105942101025713079965'),
+        throwsA(isA<ApiException>()),
+      );
+    });
+
   group('credential backend transitions', () {
     late MockStorage storage;
     late AuthRepository repository;
@@ -817,5 +868,103 @@ void main() {
       expect(prefs.getBool('auth_logged_out'), isFalse);
     });
   });
+
+  group('study-day timezone registration (Store review: 5 AM reset fired at 11 AM)', () {
+    test('splashLogin sends the selected country timezone, not the Brazil default',
+        () async {
+      final captured = <String, dynamic>{};
+      final dio = Dio();
+      dio.interceptors.add(InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.path.contains('/user/v2/splash-login')) {
+            captured.addAll((options.data as Map).cast<String, dynamic>());
+            return handler.resolve(
+              Response(requestOptions: options, statusCode: 200, data: {'s': true}),
+            );
+          }
+          return handler.next(options);
+        },
+      ));
+      SharedPreferences.setMockInitialValues({
+        'selected_timezone': 'Europe/Istanbul',
+      });
+
+      final repo = AuthRepository(
+        apiClient: ApiClient(customDio: dio),
+        storage: MockStorage(),
+      );
+      await repo.splashLogin();
+
+      expect(captured['timezone'], equals('Europe/Istanbul'));
+    });
+
+    test('splashLogin falls back to the platform default without a saved country',
+        () async {
+      final captured = <String, dynamic>{};
+      final dio = Dio();
+      dio.interceptors.add(InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.path.contains('/user/v2/splash-login')) {
+            captured.addAll((options.data as Map).cast<String, dynamic>());
+            return handler.resolve(
+              Response(requestOptions: options, statusCode: 200, data: {'s': true}),
+            );
+          }
+          return handler.next(options);
+        },
+      ));
+      SharedPreferences.setMockInitialValues({});
+
+      final repo = AuthRepository(
+        apiClient: ApiClient(customDio: dio),
+        storage: MockStorage(),
+      );
+      await repo.splashLogin();
+
+      expect(captured['timezone'], equals(ApiConstants.defaultTimezone));
+    });
+
+    test('email signUp forwards the picked country and category to the server',
+        () async {
+      final capturedBodies = <String, Map<String, dynamic>>{};
+      final dio = Dio();
+      dio.interceptors.add(InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.path.contains('/user/v2/create-email-account')) {
+            capturedBodies['create'] =
+                (options.data as Map).cast<String, dynamic>();
+            return handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {'s': true, 'jwt': 'tz_jwt', 'id': 42, 'n': 'New'},
+              ),
+            );
+          }
+          return handler.resolve(
+            Response(requestOptions: options, statusCode: 200, data: {'s': true}),
+          );
+        },
+      ));
+      SharedPreferences.setMockInitialValues({});
+
+      final repo = AuthRepository(
+        apiClient: ApiClient(customDio: dio),
+        storage: MockStorage(),
+      );
+      await repo.signUp(
+        email: 'tr@example.com',
+        password: 'Password123!',
+        code: '123456',
+        nickname: 'New',
+        categoryId: 7,
+        countryId: 22,
+      );
+
+      expect(capturedBodies['create']?['countryId'], equals(22));
+      expect(capturedBodies['create']?['categoryId'], equals(7));
+    });
+  });
   });
 }
+

@@ -448,6 +448,16 @@ class TimerNotifier extends StateNotifier<TimerState> {
     }
   }
 
+  /// Called when the session becomes authenticated after the notifier already
+  /// existed. The first `loadSubjects()` ran before the login finished (the
+  /// provider is created at app start, pre-auth), so every request went out
+  /// without a JWT and failed silently; without this reload the subject list
+  /// only appeared after restarting the app.
+  Future<void> onAuthenticated() async {
+    if (!mounted) return;
+    await loadSubjects();
+  }
+
   void handleLogout() {
     _ticker?.cancel();
     _cancelReconcileTimer();
@@ -1223,6 +1233,13 @@ final timerNotifierProvider =
       (prev, next) {
     if (prev == true && next == false) {
       notifier.handleLogout();
+    }
+    // Fresh login after startup: the constructor's loadSubjects() ran without
+    // a token (the notifier is created pre-auth, see DiscordRpcCoordinator),
+    // so reload now that the JWT exists — otherwise subjects only appear
+    // after an app restart.
+    if (prev == false && next == true) {
+      notifier.onAuthenticated();
     }
   });
 

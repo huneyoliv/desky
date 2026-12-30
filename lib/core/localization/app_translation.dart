@@ -324,72 +324,253 @@ class AppTranslation {
     'nordic_frost': ['nordic_frost', 'theme_nordic_frost'],
   };
 
-  static const Map<String, Map<String, String>> _coreFallbackTranslations = {    'stats_no_comparison': {'pt': "Sem dados nos períodos comparados."},
-    'stats_no_cumulative': {'pt': "Sem sessões no período para acumular por matéria."},
-    'stats_no_history': {'pt': "Sem histórico para calcular: registre algumas sessões de estudo."},
-    'stats_no_maxima': {'pt': "Ainda não há um dia com estudo para calcular recordes."},
-    'stats_no_quarter': {'pt': "Nenhum dia com estudo neste trimestre."},
-    'stats_no_scatter': {'pt': "Sem sessões no período para cruzar início e término."},
-    'stats_no_time_of_day': {'pt': "Sem sessões no período para calcular horários."},
+  static const Map<String, Map<String, String>> _coreFallbackTranslations = {
+    'stats_no_comparison': {
+      'pt': "Sem dados nos períodos comparados.",
+      'en': "No data in the compared periods.",
+    },
+    'stats_no_cumulative': {
+      'pt': "Sem sessões no período para acumular por matéria.",
+      'en': "No sessions in the period to accumulate per subject.",
+    },
+    'stats_no_history': {
+      'pt': "Sem histórico para calcular: registre algumas sessões de estudo.",
+      'en': "No history yet: record some study sessions first.",
+    },
+    'stats_no_maxima': {
+      'pt': "Ainda não há um dia com estudo para calcular recordes.",
+      'en': "No study day yet to compute records.",
+    },
+    'stats_no_quarter': {
+      'pt': "Nenhum dia com estudo neste trimestre.",
+      'en': "No study days this quarter.",
+    },
+    'stats_no_scatter': {
+      'pt': "Sem sessões no período para cruzar início e término.",
+      'en': "No sessions in the period to cross start and end times.",
+    },
+    'stats_no_time_of_day': {
+      'pt': "Sem sessões no período para calcular horários.",
+      'en': "No sessions in the period to compute times.",
+    },
     'regularity_very_regular': {'pt': 'muito regular', 'en': 'very regular'},
     'regularity_regular': {'pt': 'regular', 'en': 'regular'},
     'regularity_irregular': {'pt': 'irregular', 'en': 'irregular'},
     'regularity_very_irregular': {'pt': 'muito irregular', 'en': 'very irregular'},
 
     // Portuguese for strings whose built-in default is now English.
-    'alert_planner_add_study_log_error1': {'pt': "Nenhuma matéria cadastrada. Crie uma matéria primeiro!"},
-    'alert_todo_add': {'pt': "Nova Tarefa do Planner"},
-    'alert_todo_add_error': {'pt': "Nenhuma tarefa agendada para este dia."},
-    'all': {'pt': "Todos"},
-    'analytics_stacked_bar_subject_name': {'pt': "Tempo de estudo por matéria"},
-    'analytics_stairs_info_last_month': {'pt': "Mês passado"},
-    'analytics_stairs_info_last_week': {'pt': "Semana passada"},
-    'analytics_stairs_info_this_month': {'pt': "Este mês"},
-    'analytics_stairs_info_this_week': {'pt': "Esta semana"},
-    'apply': {'pt': "Definir para este Grupo"},
-    'approve': {'pt': "Aprovar"},
-    'change_region_no_password': {'pt': "A troca é aplicada imediatamente neste dispositivo, sem pedir senha."},
-    'color': {'pt': "Cor"},
-    'done': {'pt': "Concluir"},
-    'done_count': {'pt': "concluídas"},
-    'drawer_helps_title': {'pt': "Ajuda"},
-    'drawer_settings_block_user_empty_msg': {'pt': "Você não tem nenhum usuário bloqueado."},
-    'drawer_settings_block_user_title': {'pt': "Usuários Bloqueados"},
-    'drawer_settings_check_password_hint': {'pt': "Senha atual"},
-    'drawer_settings_menu_show_rest': {'pt': "Exibir Tempo de Descanso"},
-    'drawer_settings_menu_wake_notification': {'pt': "Notificações de Cutucada (Nudge)"},
-    'drawer_settings_pallo_app_version': {'pt': "Versão do app"},
-    'drawer_settings_reset_password_hint2': {'pt': "Confirmar nova senha"},
-    'drawer_settings_reset_password_label1': {'pt': "Nova senha"},
-    'drawer_settings_reset_password_title': {'pt': "Alterar Senha"},
-    'error_nickname': {'pt': "Falha ao alterar apelido no servidor"},
-    'error_password': {'pt': "Falha ao alterar senha. Verifique a senha atual."},
-    'error_status': {'pt': "Falha ao atualizar status no servidor"},
-    'general': {'pt': "Geral"},
-    'members_lower': {'pt': "membros"},
-    'next': {'pt': "Próximo mês"},
-    'next_quarter': {'pt': "Próximo trimestre"},
-    'others': {'pt': "Outros"},
-    'pause': {'pt': "PAUSAR"},
-    'pdf_open_failed': {'pt': "Não foi possível abrir o arquivo"},
-    'pending_sentence': {'pt': "pendentes."},
-    'previous_quarter': {'pt': "Trimestre anterior"},
-    'refresh': {'pt': "Atualizar"},
-    'refresh_sync': {'pt': "Sincronizar"},
-    'reject': {'pt': "Rejeitar"},
-    'restart': {'pt': "RETOMAR"},
-    'save_fail': {'pt': "Falha ao salvar"},
-    'start': {'pt': "INICIAR"},
-    'stats_avg_end': {'pt': "Término médio"},
-    'stats_avg_start': {'pt': "Início médio"},
-    'stats_avg_times': {'pt': "Horários médios"},
-    'stats_best_day': {'pt': "Melhor dia"},
-    'stats_best_month': {'pt': "Melhor mês"},
-    'stats_best_week': {'pt': "Melhor semana"},
-    'stats_comparisons': {'pt': "Comparações"},
-    'stats_cumulative_subject': {'pt': "Tempo acumulado por matéria"},
-    'stats_days_with_data': {'pt': "Dias com estudo no período"},
-    'stats_maxima': {'pt': "Recordes"},
+    'alert_planner_add_study_log_error1': {
+      'pt': "Nenhuma matéria cadastrada. Crie uma matéria primeiro!",
+      'en': "No subject registered. Create a subject first!",
+    },
+    'alert_todo_add': {
+      'pt': "Nova Tarefa do Planner",
+      'en': "New planner task",
+    },
+    'alert_todo_add_error': {
+      'pt': "Nenhuma tarefa agendada para este dia.",
+      'en': "No tasks scheduled for this day.",
+    },
+    'all': {
+      'pt': "Todos",
+      'en': "All",
+    },
+    'analytics_stacked_bar_subject_name': {
+      'pt': "Tempo de estudo por matéria",
+      'en': "Study time per subject",
+    },
+    'analytics_stairs_info_last_month': {
+      'pt': "Mês passado",
+      'en': "Last month",
+    },
+    'analytics_stairs_info_last_week': {
+      'pt': "Semana passada",
+      'en': "Last week",
+    },
+    'analytics_stairs_info_this_month': {
+      'pt': "Este mês",
+      'en': "This month",
+    },
+    'analytics_stairs_info_this_week': {
+      'pt': "Esta semana",
+      'en': "This week",
+    },
+    'apply': {
+      'pt': "Definir para este Grupo",
+      'en': "Apply to this group",
+    },
+    'approve': {
+      'pt': "Aprovar",
+      'en': "Approve",
+    },
+    'change_region_no_password': {
+      'pt': "A troca é aplicada imediatamente neste dispositivo, sem pedir senha.",
+      'en': "The change applies right away on this device, without a password.",
+    },
+    'color': {
+      'pt': "Cor",
+      'en': "Color",
+    },
+    'done': {
+      'pt': "Concluir",
+      'en': "Done",
+    },
+    'done_count': {
+      'pt': "concluídas",
+      'en': "done",
+    },
+    'drawer_helps_title': {
+      'pt': "Ajuda",
+      'en': "Help",
+    },
+    'drawer_settings_block_user_empty_msg': {
+      'pt': "Você não tem nenhum usuário bloqueado.",
+      'en': "You have no blocked users.",
+    },
+    'drawer_settings_block_user_title': {
+      'pt': "Usuários Bloqueados",
+      'en': "Blocked users",
+    },
+    'drawer_settings_check_password_hint': {
+      'pt': "Senha atual",
+      'en': "Current password",
+    },
+    'drawer_settings_menu_show_rest': {
+      'pt': "Exibir Tempo de Descanso",
+      'en': "Show break time",
+    },
+    'drawer_settings_menu_wake_notification': {
+      'pt': "Notificações de Cutucada (Nudge)",
+      'en': "Nudge notifications",
+    },
+    'drawer_settings_pallo_app_version': {
+      'pt': "Versão do app",
+      'en': "App version",
+    },
+    'drawer_settings_reset_password_hint2': {
+      'pt': "Confirmar nova senha",
+      'en': "Confirm new password",
+    },
+    'drawer_settings_reset_password_label1': {
+      'pt': "Nova senha",
+      'en': "New password",
+    },
+    'drawer_settings_reset_password_title': {
+      'pt': "Alterar Senha",
+      'en': "Change password",
+    },
+    'error_nickname': {
+      'pt': "Falha ao alterar apelido no servidor",
+      'en': "Failed to change nickname on the server",
+    },
+    'error_password': {
+      'pt': "Falha ao alterar senha. Verifique a senha atual.",
+      'en': "Failed to change password. Verify the current password.",
+    },
+    'error_status': {
+      'pt': "Falha ao atualizar status no servidor",
+      'en': "Failed to update status on the server",
+    },
+    'general': {
+      'pt': "Geral",
+      'en': "General",
+    },
+    'members_lower': {
+      'pt': "membros",
+      'en': "members",
+    },
+    'next': {
+      'pt': "Próximo mês",
+      'en': "Next month",
+    },
+    'next_quarter': {
+      'pt': "Próximo trimestre",
+      'en': "Next quarter",
+    },
+    'others': {
+      'pt': "Outros",
+      'en': "Others",
+    },
+    'pause': {
+      'pt': "PAUSAR",
+      'en': "PAUSE",
+    },
+    'pdf_open_failed': {
+      'pt': "Não foi possível abrir o arquivo",
+      'en': "Could not open the file",
+    },
+    'pending_sentence': {
+      'pt': "pendentes.",
+      'en': "pending.",
+    },
+    'previous_quarter': {
+      'pt': "Trimestre anterior",
+      'en': "Previous quarter",
+    },
+    'refresh': {
+      'pt': "Atualizar",
+      'en': "Refresh",
+    },
+    'refresh_sync': {
+      'pt': "Sincronizar",
+      'en': "Sync",
+    },
+    'reject': {
+      'pt': "Rejeitar",
+      'en': "Reject",
+    },
+    'restart': {
+      'pt': "RETOMAR",
+      'en': "RESUME",
+    },
+    'save_fail': {
+      'pt': "Falha ao salvar",
+      'en': "Failed to save",
+    },
+    'start': {
+      'pt': "INICIAR",
+      'en': "START",
+    },
+    'stats_avg_end': {
+      'pt': "Término médio",
+      'en': "Avg end",
+    },
+    'stats_avg_start': {
+      'pt': "Início médio",
+      'en': "Avg start",
+    },
+    'stats_avg_times': {
+      'pt': "Horários médios",
+      'en': "Average times",
+    },
+    'stats_best_day': {
+      'pt': "Melhor dia",
+      'en': "Best day",
+    },
+    'stats_best_month': {
+      'pt': "Melhor mês",
+      'en': "Best month",
+    },
+    'stats_best_week': {
+      'pt': "Melhor semana",
+      'en': "Best week",
+    },
+    'stats_comparisons': {
+      'pt': "Comparações",
+      'en': "Comparisons",
+    },
+    'stats_cumulative_subject': {
+      'pt': "Tempo acumulado por matéria",
+      'en': "Cumulative time per subject",
+    },
+    'stats_days_with_data': {
+      'pt': "Dias com estudo no período",
+      'en': "Days with study in the period",
+    },
+    'stats_maxima': {
+      'pt': "Recordes",
+      'en': "Records",
+    },
     'stats_compare_today': {
       'pt': 'Hoje vs ontem',
       'en': 'Today vs yesterday',
@@ -442,17 +623,50 @@ class AppTranslation {
       'it': 'Periodo selezionato ed equivalente precedente',
       'ru': 'Выбранный период и предыдущий аналогичный',
     },
-    'stats_new_period': {'pt': "sem base anterior"},
-    'stats_quarter': {'pt': "Calendário trimestral"},
-    'stats_regularity': {'pt': "Regularidade"},
-    'stats_same': {'pt': "igual"},
-    'stats_sessions_counted': {'pt': "Sessões consideradas"},
-    'stats_start_end': {'pt': "Início × término das sessões"},
-    'stop': {'pt': "PARAR"},
-    'subject': {'pt': "Matéria:"},
-    'todo_recurring': {'pt': "recorrente"},
-    'unread': {'pt': "não lidas"},
-    'view_other_region_groups': {'pt': "Ver grupos de outra região"},
+    'stats_new_period': {
+      'pt': "sem base anterior",
+      'en': "no earlier data",
+    },
+    'stats_quarter': {
+      'pt': "Calendário trimestral",
+      'en': "Quarterly calendar",
+    },
+    'stats_regularity': {
+      'pt': "Regularidade",
+      'en': "Regularity",
+    },
+    'stats_same': {
+      'pt': "igual",
+      'en': "same",
+    },
+    'stats_sessions_counted': {
+      'pt': "Sessões consideradas",
+      'en': "Sessions counted",
+    },
+    'stats_start_end': {
+      'pt': "Início × término das sessões",
+      'en': "Session start × end",
+    },
+    'stop': {
+      'pt': "PARAR",
+      'en': "STOP",
+    },
+    'subject': {
+      'pt': "Matéria:",
+      'en': "Subject:",
+    },
+    'todo_recurring': {
+      'pt': "recorrente",
+      'en': "recurring",
+    },
+    'unread': {
+      'pt': "não lidas",
+      'en': "unread",
+    },
+    'view_other_region_groups': {
+      'pt': "Ver grupos de outra região",
+      'en': "View groups from other regions",
+    },
 
     'obs_overlay_minimize_hint': {
       'pt': 'Modo overlay do OBS ativo: os pedidos de minimizar (barra de título, taskbar e menu) vão para o fundo da ordem z, para a captura do OBS continuar rodando.',
@@ -7961,6 +8175,24 @@ class AppTranslation {
       'ja': 'TGC Lab / YPT サーバーに接続できませんでした。',
       'zh-cn': '无法连接到 TGC Lab / YPT 服务器。',
       'zh-tw': '無法連線到 TGC Lab / YPT 伺服器。',
+    },
+    'net_tls_error': {
+      'pt': 'Não foi possível estabelecer uma conexão segura com o servidor. Verifique a data e a hora do seu computador e as atualizações de certificados do Windows e tente novamente.',
+      'en': 'Could not establish a secure connection to the server. Check your computer\'s date and time and Windows certificate updates, then try again.',
+      'es': 'No se pudo establecer una conexión segura con el servidor. Comprueba la fecha y hora de tu equipo y las actualizaciones de certificados de Windows e inténtalo de nuevo.',
+      'ko': '서버와 보안 연결을 설정하지 못했습니다. 컴퓨터의 날짜와 시간 및 Windows 인증서 업데이트를 확인한 후 다시 시도하세요.',
+      'ja': 'サーバーとの安全な接続を確立できませんでした。パソコンの日付と時刻、および Windows の証明書の更新を確認して、もう一度お試しください。',
+      'zh-cn': '无法与服务器建立安全连接。请检查电脑的日期和时间以及 Windows 证书更新，然后重试。',
+      'zh-tw': '無法與伺服器建立安全連線。請檢查電腦的日期和時間以及 Windows 憑證更新，然後重試。',
+    },
+    'auth_check_account_failed': {
+      'pt': 'Não foi possível verificar a conta no servidor. Tente novamente.',
+      'en': 'Could not check the account on the server. Please try again.',
+      'es': 'No se pudo verificar la cuenta en el servidor. Inténtalo de nuevo.',
+      'ko': '서버에서 계정을 확인하지 못했습니다. 다시 시도해 주세요.',
+      'ja': 'サーバーでアカウントを確認できませんでした。もう一度お試しください。',
+      'zh-cn': '无法在服务器上验证账户。请重试。',
+      'zh-tw': '無法在伺服器上驗證帳戶。請重試。',
     },
     'oauth_invalid_jwt_structure': {
       'pt': 'Token JWT inválido: estrutura incorreta',

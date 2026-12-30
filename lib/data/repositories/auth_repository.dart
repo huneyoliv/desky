@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'settings_repository.dart' show SettingsRepository;
 import '../../core/api/api_client.dart';
 import '../../core/storage/secure_storage.dart';
 import '../../core/api/api_exception.dart';
@@ -169,19 +170,22 @@ class AuthRepository {
   }
 
   Future<bool> checkUsernameExists(String username) async {
-    try {
-      final response = await _apiClient.post(
-        ApiConstants.existUsername,
-        data: {'username': username},
-      );
-      final data = response.data;
-      if (data is Map) {
-        return data['s'] == true;
-      }
-      return false;
-    } catch (_) {
-      return false;
+    // Let network/TLS errors propagate: callers must not mistake a failed
+    // request for "account does not exist" (issue #34 showed the Google login
+    // dialog claiming there was no account when the TLS handshake had failed).
+    final response = await _apiClient.post(
+      ApiConstants.existUsername,
+      data: {'username': username},
+    );
+    final data = response.data;
+    if (data is Map && data['s'] is bool) {
+      return data['s'] == true;
     }
+    throw ApiException(
+      trMsg('auth_check_account_failed',
+          fallback: 'Falha ao verificar a conta no servidor.'),
+      statusCode: response.statusCode,
+    );
   }
 
   Future<UserModel> signInWithSocial({
@@ -457,16 +461,30 @@ class AuthRepository {
 
   Future<Map<String, dynamic>?> splashLogin({
     String language = ApiConstants.defaultLanguage,
-    String timezone = ApiConstants.defaultTimezone,
+    String? timezone,
     int version = ApiConstants.defaultVersion,
   }) async {
+    // The server derives the account's study-day boundary from the timezone
+    // registered here. Always sending the Brazil default flipped the day at
+    // 5 AM BRT — 11 AM in Turkey — regardless of the region the user picked
+    // (Store review). The country selected in Desky wins; the platform
+    // default is only the last resort.
+    String tz = timezone?.trim() ?? '';
+    if (tz.isEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final saved = prefs.getString(SettingsRepository.keyTimezone);
+        if (saved != null && saved.isNotEmpty) tz = saved;
+      } catch (_) {}
+    }
+    if (tz.isEmpty) tz = ApiConstants.defaultTimezone;
     try {
       final response = await _apiClient.post(
         ApiConstants.splashLogin,
         data: {
           'version': version,
           'pushToken': '',
-          'timezone': timezone,
+          'timezone': tz,
           'deviceType': ApiConstants.defaultDeviceType,
           'osVersion': 10,
           'deviceModel': ApiConstants.defaultDeviceModel,
@@ -669,6 +687,12 @@ class AuthRepository {
         'password': password,
         'code': code,
         'loginProvider': 'Email',
+        // The server keeps the study-day boundary on the account's country:
+        // without it every e-mail signup landed in the Brazil board and the
+        // day flipped at 5 AM BRT (11 AM in Turkey) instead of the picked
+        // region's reset hour.
+        'countryId': countryId,
+        'categoryId': categoryId,
         'language': language,
         'version': version,
       },
