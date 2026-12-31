@@ -1,6 +1,6 @@
-; Script generated for Inno Setup compiler to package Desky for Windows
+﻿; Script generated for Inno Setup compiler to package Desky for Windows
 #define MyAppName "Desky"
-#define MyAppVersion "1.3.0"
+#define MyAppVersion "1.3.1"
 #define MyAppPublisher "Desky"
 #define MyAppURL "https://github.com/huneyoliv/desky"
 #define MyAppExeName "desky.exe"
@@ -35,7 +35,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 brazilianportuguese.AssociatePdf=Associar arquivos PDF (adicionar o Desky em "Abrir com")
 english.AssociatePdf=Associate PDF files (add Desky to "Open with")
-brazilianportuguese.AdditionalOptions=Opções adicionais
+brazilianportuguese.AdditionalOptions=OpÃ§Ãµes adicionais
 english.AdditionalOptions=Additional options
 
 [Tasks]
